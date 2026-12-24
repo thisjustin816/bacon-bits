@@ -5,7 +5,8 @@ on MBC5 or Clock on MBC3. Settings use Up/Down to select a field, Left/Right to
 change it, and Select to change pages. Changing a setting rewrites it in place;
 a new screen appears once it is fully drawn. A starts an activity; B stops it or
 returns. Presets configure a test without starting it. Continue preserves
-custom settings. A confirmation starts on No.
+custom settings. A confirmation starts on No. Outside Link, holding Left or
+Right on a number keeps changing it, slowly and then quickly.
 
 Each test page is a box. Its title and page count sit in the top border, and
 what the test is doing, such as Stopped or Running, sits in the bottom border.
@@ -241,9 +242,9 @@ interval. A diagonal report describes the button states the ROM received.
 ## Display
 
 Presets cover pixel, color, motion, and flicker checks. Settings offer six
-colors, widths of 1/2/4/8/16 pixels, either axis, scrolling at 1-8 pixels per
-frame, inversion, and a 1-60-frame flicker interval. Each flicker phase lasts
-exactly the set number of frames. A opens the full LCD
+colors, widths of 1/2/4/8/16 pixels (Grid starts at 2), either axis, scrolling
+at 1-8 pixels per frame, inversion, and a 1-60-frame flicker interval. Each
+flicker phase lasts exactly the set number of frames. A opens the full LCD
 pattern, Left/Right changes patterns, Select inverts, and B restores settings.
 
 The ramp covers all 32 component levels within 128 vertical pixels. Monochrome

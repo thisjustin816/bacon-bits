@@ -1,6 +1,7 @@
 """Results the instruments must not claim: a dead clock that holds, a ROM that was
 half read, a lost SRAM record, a stopped check that passes. Also LED timing, the
-colors on a monochrome screen, and titles that must follow the page under them.
+colors on a monochrome screen, titles that must follow the page under them, held
+buttons on number settings, and Grid's narrowest width.
 --build names another build folder, so the same cases can be run on an older ROM."""
 from pathlib import Path
 import argparse,concurrent.futures
@@ -112,7 +113,37 @@ def rumble_name():
  for _ in range(10):
   row=c.row(9);name=row[8:19].strip();seen.add(name);assert len(name)>10 or row[8]==' ',row;c.press('up')
  assert len(seen)==10,seen;c.close()
-CASES={n:f for n,f in list(globals().items()) if callable(f) and n in 'clock_dead clock_alive clock_minute clock_title burn_partial burn_record burn_title sram_stop sram_delay led_period led_order display_mono probe_title rumble_name'.split()}
+def hold(c,key,read,target,frames):
+ """Hold one button until a reading arrives, then require it to stop on release."""
+ c.p.button_press(key)
+ for n in range(frames):
+  c.tick()
+  if read()==target:break
+ c.p.button_release(key);c.tick(20);value=read();c.tick(60)
+ assert n<frames-1 and read()==value,(key,read(),target,n);return n
+def repeat():
+ """Holding a direction reaches the far end of the long settings, and a short press still moves one."""
+ c=Cart(MBC3);c.go(2);c.preset(1);c.press('select');c.press('down');c.press('down');day=lambda:c.get('rtc_day',2)
+ assert day()==511;c.press('left');assert day()==510;hold(c,'left',day,0,1300);hold(c,'right',day,511,1300)
+ for _ in range(2):c.press('up')
+ mode=c.get('rtc_mode');c.press('right',120);assert c.get('rtc_mode')==(mode+1)%4,'A held button cycled a choice';c.close()
+ c=Cart(MBC5);c.go(8);c.preset(1);c.press('select');red=lambda:c.get('led_red');hold(c,'left',red,0,700);hold(c,'right',red,255,700);c.close()
+ for test,preset,keys,name,size,key,target in ((6,2,('select',),'ram_seed',2,'right',300),(5,1,('select','down'),'display_interval',1,'right',60),
+   (9,2,('select','down','down','down'),'ir_period',1,'right',240),(10,1,('select',),'flicker_a',1,'right',60),(12,1,(),'slow_load',1,'right',40),(11,1,('down',),'prn_pause',1,'right',25)):
+  c=Cart(MBC5);c.go(test);c.preset(preset)
+  for k in keys:c.press(k)
+  hold(c,key,lambda:c.get(name,size),target,900);c.close()
+def grid_width():
+ c=Cart(MBC5);c.go(5);c.preset(1);c.press('left',after=30);assert 'Grid' in c.row(6) and ' 2 px' in c.row(10),c.text()
+ c.press('a',after=140);im=c.p.screen.image.convert('L');line=[im.getpixel((x,1))>200 for x in range(8)]
+ assert line==[False,True]*4,line;c.press('b',after=40)
+ for _ in range(2):c.press('down')
+ seen=[]
+ for key in ['right']*4+['left']*4:c.press(key);seen.append(int(c.row(10)[11:19].split()[0]))
+ assert seen==[4,8,16,2,16,8,4,2],seen
+ for _ in range(2):c.press('up')
+ c.press('right',after=30);assert 'Checker' in c.row(6) and ' 2 px' in c.row(10),c.text();c.close()
+CASES={n:f for n,f in list(globals().items()) if callable(f) and n in 'clock_dead clock_alive clock_minute clock_title burn_partial burn_record burn_title sram_stop sram_delay led_period led_order display_mono probe_title rumble_name repeat grid_width'.split()}
 def run(name):
  try:CASES[name]();return name,None
  except AssertionError as e:return name,str(e)

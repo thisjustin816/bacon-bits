@@ -47,6 +47,7 @@ uint8_t ui_number(uint8_t x,uint8_t y,uint32_t n);
 void ui_pad(uint8_t x,uint8_t y,const char *s,uint8_t width);
 void ui_count(uint8_t x,uint8_t y,uint32_t n,uint8_t width);
 void ui_release(void);
+uint8_t ui_repeat(uint8_t key,uint8_t number);
 void ui_line(uint8_t y,const char *text);
 void ui_screen(const char *title,const char *page);
 void ui_frame(uint8_t bottom,const char *title,const char *page);

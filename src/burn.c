@@ -79,6 +79,9 @@ void burn_run(void) BANKED {uint8_t row=0,page=0,key,old=0,n,finished=0,i,patter
   continue;
  }
  if(finished){if(n&J_B)return;if(n&J_SELECT){page^=1;status(page);}if(n&J_START){finished=0;settings(page,row);}continue;}
+#ifndef BB_MBC3
+ n|=ui_repeat(key,page && row==1);
+#endif
  if(n&J_B)return;if(n&J_SELECT){page^=1;row=0;}if(n&J_UP)row=(row+(page?2u:3u))%(page?3u:4u);if(n&J_DOWN)row=(row+1u)%(page?3u:4u);
  if(n&(J_LEFT|J_RIGHT)){uint8_t add=(n&J_RIGHT)?1:255;if(!page){if(!row)duration=(duration+((add==1)?1:5))%6;else if(row==1)load=(load+((add==1)?1:2))%3;else if(row==2 && _cpu==CGB_TYPE)fast^=1;else if(row==3)onfail^=1;}else {if(!row)output=(output+add)&3;else if(row==1){
 #ifdef BB_MBC3

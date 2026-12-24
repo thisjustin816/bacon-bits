@@ -50,6 +50,7 @@ void led_run(void) BANKED {
  for(;;){vsync();key=joypad();n=key&~old;old=key;
   if(n&J_B){if(led_active)led_send(0,0,0);led_active=0;return;}
   if(n&J_SELECT){detail^=1;row=0;view(detail,row);}
+  n|=ui_repeat(key,detail);
   if(detail){if(n&J_UP)row=(row+3u)&3u;if(n&J_DOWN)row=(row+1u)&3u;
    if(n&(J_LEFT|J_RIGHT)){int8_t step=n&J_RIGHT?1:-1;uint8_t *value=row==0?&led_red:row==1?&led_green:row==2?&led_blue:&led_period;
     if((step>0 && *value<255)||(step<0 && *value>(row==3?1:0)))*value+=step;

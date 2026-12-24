@@ -128,6 +128,7 @@ void ir_run(void) BANKED {
  for(;;){if(!ir_running)vsync();key=joypad();n=key&~old;old=key;
   if(n&J_B)break;
   if(n&J_SELECT){detail^=1;row=0;view(detail,row);}
+  n|=ui_repeat(key,detail && !ir_running);
   if(detail){if(n&J_UP)row=(row+3u)&3u;if(n&J_DOWN)row=(row+1u)&3u;
    if(n&(J_LEFT|J_RIGHT)){uint8_t *v=row==0?&ir_on:row==1?&ir_off:row==2?&ir_pulses:&ir_period;
     if(n&J_RIGHT){if(*v<(row<2?32:row==2?64:240))++*v;}else if(*v>1)--*v;

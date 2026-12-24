@@ -4,10 +4,9 @@ import numpy as np
 def check_pattern(image, pattern, cgb):
  pixels=np.asarray(image.convert('RGB'))
  colors=np.unique(pixels.reshape(-1,3),axis=0)
- if pattern in (0,1,6):
+ if pattern in (0,6):
   assert len(colors)==1,('Solid/flicker frame contains stray pixels',pattern,len(colors))
   if pattern==0:assert pixels.mean()>128,'Default solid should be white'
-  if pattern==1:assert pixels.mean()<128,'One-pixel grid should be black'
  elif pattern==4:
   assert len(colors)==(32 if cgb else 4),('Ramp lost shades',cgb,len(colors))
   assert np.all(pixels==pixels[:,0:1]),'Ramp varies across a horizontal band'
@@ -19,7 +18,8 @@ def check_pattern(image, pattern, cgb):
   assert len(colors)==2,('Pattern lost one of its two colors',pattern,len(colors))
   dark=np.argmin(colors.sum(axis=1));ink=np.all(pixels==colors[dark],axis=2)
   y,x=np.indices(ink.shape)
-  if pattern==2:expected=((x^y)&1).astype(bool)
+  if pattern==1:expected=(x&y&1)==0
+  elif pattern==2:expected=((x^y)&1).astype(bool)
   elif pattern==3:expected=(x&1).astype(bool)
   else:
    # Scroll has an arbitrary phase, but exactly one vertical line per 32 pixels.

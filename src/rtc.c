@@ -103,6 +103,7 @@ void rtc_run(void) BANKED {
  for(;;){vsync();key=joypad();n=key&~old;old=key;
   if(n&J_B)break;
   if(n&J_SELECT){page=(page+1u)&3u;row=0;}
+  n|=ui_repeat(key,!rtc_running && (page==1?row==1 || row==2:page==2 && row<3));
   if(page && !rtc_running){if(n&J_UP)row=(row+3u)&3u;if(n&J_DOWN)row=(row+1u)&3u;
    if(n&(J_LEFT|J_RIGHT)){int8_t add=(n&J_RIGHT)?1:-1;
     if(page==1){if(row==0){rtc_mode=(rtc_mode+4u+add)&3u;clear_results();}else if(row==1){if(add>0 && rtc_window<120)++rtc_window;if(add<0 && rtc_window>1)--rtc_window;}else if(row==2){if(add>0 && rtc_day<511)++rtc_day;if(add<0 && rtc_day)--rtc_day;}}

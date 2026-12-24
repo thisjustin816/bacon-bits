@@ -60,6 +60,7 @@ void sram_run(void) BANKED {uint8_t key,old=0,n,sel=0,page=0,active=0,done=0,red
   }continue;
  }
  if(done){if(n&J_B){done=0;page=0;redraw=1;}if(n&J_SELECT){page=(page+1)%3;result(page,passes);}continue;}
+ n|=ui_repeat(key,page);
  if(n)redraw=1;
  if(n&J_B)return;if(n&J_SELECT){page^=1;sel=0;}if(n&J_UP)sel=(sel+(page?1u:3u))%(page?2u:4u);if(n&J_DOWN)sel=(sel+1u)%(page?2u:4u);
  if(n&(J_LEFT|J_RIGHT)){uint8_t inc=(n&J_RIGHT)?1:255;if(!page){if(!sel)ram_mode=(ram_mode+((inc==1)?1:2))%3;else if(sel==1){if(inc==1 && ram_banks<BB_RAM_BANKS)ram_banks*=2;if(inc!=1 && ram_banks>1)ram_banks/=2;}else if(sel==2)ram_pattern=(ram_pattern+inc)&7;else limit=(limit+inc)&3;}else {if(!sel)ram_seed+=inc==1?1:-1;else if(sel==1){if(inc==1 && ram_delay<30)++ram_delay;if(inc!=1 && ram_delay)--ram_delay;}}}

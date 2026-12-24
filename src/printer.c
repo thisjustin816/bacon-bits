@@ -197,6 +197,7 @@ void printer_run(void) BANKED {
   if(n&J_B)break;
   /* Each check page runs its own check, so a page starts with no readings. */
   if(n&J_SELECT){page=page==3u?0:page+1u;prn_before=page?page-1u:0;row=0;prn_state=PRN_READY;prn_stage=prn_part1=prn_part2=prn_gapped=0;}
+  n|=ui_repeat(key,page==0 && row<3u);
   if(page==0) {
   if(n&J_UP)row=row?row-1u:3u;
   if(n&J_DOWN)row=row==3u?0:row+1u;

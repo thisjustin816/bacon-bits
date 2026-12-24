@@ -95,7 +95,8 @@ The cartridge verifies SRAM with the generator it writes with, so
 answers, a Burn In that stopped before reading the whole ROM, a damaged SRAM
 record and an SRAM check stopped in its pause. It also checks the Cart LED
 interval on every step, the order of its colors past 255 steps, Display's colors
-in monochrome, and titles and names that must fit or follow their page.
+in monochrome, titles and names that must fit or follow their page, held buttons
+on number settings, and Grid's narrowest width.
 `readings_sameboy` changes the wave voice's level at several pitches and requires
 wave RAM to keep its shape, because a trigger on a running wave channel corrupts
 it on a monochrome Game Boy and PyBoy doesn't model that. It also requires

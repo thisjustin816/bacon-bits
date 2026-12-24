@@ -149,6 +149,7 @@ void flicker_run(void) BANKED {
    if(!flicker_paused || (press&J_RIGHT))advance();
    continue;
   }
+  press|=ui_repeat(key,(page==1 && sel<2) || (page==2 && (sel&1u)) || (page==3 && (sel==1 || sel==2)));
   if(press&J_B)return;
   if(press&J_SELECT){page=(page+1u)&3u;sel=0;}
   if(page && (press&J_UP))sel=(sel+3u)&3u;
