@@ -159,7 +159,7 @@ uint8_t bb_exit(void) NONBANKED {
  {const char *s="Continue";x=5;while(*s)ui_cell(x++,7,(uint8_t)*s++-32u);}
  {const char *s="Test menu";x=5;while(*s)ui_cell(x++,10,(uint8_t)*s++-32u);}
  if(_cpu==CGB_TYPE){VBK_REG=1;fill_bkg_rect(1,5,18,8,7);VBK_REG=0;}
- while(joypad())vsync();
+ ui_release();
  for(;;) {
   ui_cell(3,7,choice?0:UI_CURSOR);ui_cell(3,10,choice?UI_CURSOR:0);
   vsync();keys=joypad();
@@ -168,7 +168,7 @@ uint8_t bb_exit(void) NONBANKED {
   if((keys&~previous)&J_A)break;
   previous=keys;
  }
- while(joypad())vsync();
+ ui_release();
  set_bkg_tiles(0,0,20,18,saved_tiles);
  if(_cpu==CGB_TYPE){VBK_REG=1;set_bkg_tiles(0,0,20,18,saved_attrs);VBK_REG=0;vsync();set_bkg_palette(7,1,saved_palette);}
  if(sprites)SHOW_SPRITES;
@@ -235,7 +235,7 @@ void main(void) {
   last_group=selected_test/4u;
   if(phase!=((uint8_t)(bb_frame()/12u)&3u)){phase=(uint8_t)(bb_frame()/12u)&3u;browser(0);}
   if(pressed&J_A) {
-   while(joypad())vsync();NR52_REG=0;
+   ui_release();NR52_REG=0;
    if(selected_test==0)platform_run();
    else if(selected_test==1)link_run();
    else if(selected_test==2) {

@@ -112,6 +112,20 @@ static void start(void) {
  CRITICAL{slow_last=sys_time;add_VBL(slow_vbl);IE_REG=VBL_IFLAG;}
  slow_running=1;
 }
+/* Update until one returns a reason to stop. The loop's own cycles are part of
+   every update, so they are fixed here instead of left to the compiler. */
+static uint8_t updates(void) __naked {__asm
+1$:
+ call _slow_update
+ nop
+ nop
+ nop
+ nop
+ nop
+ or a
+ jr z,1$
+ ret
+ __endasm;}
 static void stop(void) {
  CRITICAL{remove_VBL(slow_vbl);IE_REG=saved_ie;}
  slow_busy=0;slow_running=0;
@@ -151,6 +165,7 @@ void slowdown_run(void) BANKED {
   if(n&J_B)return;
   if(n&J_SELECT){page^=1;row=0;}
   if(n&J_UP)row=(row+(page?2u:3u))%(page?3u:4u);
+  n|=ui_repeat(key,page || row==0 || row==3);
   if(n&J_DOWN)row=(row+1u)%(page?3u:4u);
   if(n&(J_LEFT|J_RIGHT)){int8_t s=(n&J_RIGHT)?1:-1;
    if(!page){
@@ -166,7 +181,7 @@ void slowdown_run(void) BANKED {
   }
   if(n&J_A){
    start();
-   while(!(key=slow_update()));
+   key=updates();
    stop();
    if(key==2){HIDE_SPRITES;if(bb_exit())return;settings(page,row);}
    else{results();shown=1;}

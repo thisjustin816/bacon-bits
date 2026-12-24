@@ -121,13 +121,14 @@ static void view(uint8_t detail,uint8_t row){if(last_page!=detail){ui_screen("In
 void ir_run(void) BANKED {
  last_page=255;
  uint8_t preset,key,old=0,n,detail=0,row=0,was_fast;uint16_t since=0,shown=0;
- if(_cpu!=CGB_TYPE || _is_GBA){ui_screen("Infrared","");ui_text(2,8,"No CGB IR port");while(joypad())vsync();while(!(joypad()&J_B))vsync();while(joypad())vsync();return;}
+ if(_cpu!=CGB_TYPE || _is_GBA){ui_screen("Infrared","");ui_text(2,8,"No CGB IR port");ui_release();while(!(joypad()&J_B))vsync();ui_release();return;}
  preset=ui_presets("Infrared presets",presets,notes,seen);if(preset==255)return;seen=1;
  if(preset){ir_mode=preset!=1;ir_on=2;ir_off=3;ir_pulses=preset==4?64:32;ir_period=preset==3?120:preset==4?15:30;}
  was_fast=KEY1_REG>>7;bb_cpu(0);ir_running=0;ir_edges=ir_bursts=0;RP_REG=0;view(detail,row);
  for(;;){if(!ir_running)vsync();key=joypad();n=key&~old;old=key;
   if(n&J_B)break;
   if(n&J_SELECT){detail^=1;row=0;view(detail,row);}
+  n|=ui_repeat(key,detail && !ir_running);
   if(detail){if(n&J_UP)row=(row+3u)&3u;if(n&J_DOWN)row=(row+1u)&3u;
    if(n&(J_LEFT|J_RIGHT)){uint8_t *v=row==0?&ir_on:row==1?&ir_off:row==2?&ir_pulses:&ir_period;
     if(n&J_RIGHT){if(*v<(row<2?32:row==2?64:240))++*v;}else if(*v>1)--*v;

@@ -36,7 +36,7 @@ void rumble_view(void) BANKED {
  }else{
   ui_scene(3,R[17]?1:0);
   ui_pad(9,7,modes[R[3]],10);
-  if(R[3]==3)ui_pad(8,9,names[R[30]],11);
+  if(R[3]==3){i=strlen(names[R[30]])<11u;ui_pad(8,9,"",i);ui_pad(8+i,9,names[R[30]],11-i);}
   else {if(R[3]==1 || R[3]==2){end=ui_decimal(s,R[5]);*end++=' ';*end++='b';*end++='i';*end++='t';if(R[5]!=1)*end++='s';*end=0;}
    else {end=ui_decimal(s,R[24]?R[2]:R[25]);*end++=' ';*end++=R[24]?'m':'f';*end++=R[24]?'s':'r';*end=0;}
    ui_pad(8,9,"",2);ui_pad(10,9,s,9);}
