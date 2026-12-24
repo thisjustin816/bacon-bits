@@ -88,7 +88,7 @@ void printer_run(void) BANKED;
 void rumble_view(void) BANKED;
 void rumble_ui_reset(void) BANKED;
 void ui_scene(uint8_t scene,uint8_t frame) BANKED;
-void ui_scene_rows(uint8_t frame,uint8_t first,uint8_t rows) BANKED;
+void ui_scene_part(uint8_t frame,uint8_t x,uint8_t y,uint8_t w,uint8_t h) BANKED;
 void ui_scene_reset(void) BANKED;
 void ui_scene_border(uint8_t item) BANKED;
 void ui_focus(uint8_t item,uint8_t fresh) BANKED;

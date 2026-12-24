@@ -195,6 +195,13 @@ out in the suite. A console that is alone must show none, both consoles must
 pass through the same steps, and a stop must leave rings. SameBoy's linked
 core gives each side a perfect cable, so faults are left to the other suites.
 
+`link_use` covers one end waiting, wrong settings and leaving. It requires the
+wait before the first packet to stay out of the run clock, the longest reply
+and the late count, the return chord to open the dialog over a running and a
+stopped test, and the host to read Stalled, not Pass, when packets flow without
+agreement. It checks every frame of a Busy game run for a broken cable, and
+that no interrupt returns in the middle of a tile write.
+
 `link_order` makes the serial interrupt's change to the packet queue at each
 instruction of `refill` before the packet is built, and requires the waiting
 packets to stay in order. A wrong order reads as Sequence errors on a good

@@ -77,13 +77,14 @@ p=patch(p,'    } else {\n        if (!first_code) {\n            wanted','    } 
 p=patch(p,"""    /* A stress test opens on the ball, which shows both consoles still agreeing. */
     page = profile ? 3u : 0u;""",'    page = agreed = 0;')
 p=patch(p,'"SHARED BALL"','"SHARED STATE"')
-a=p.index('        if (page == 3 && profile && !frozen) {');b=p.index('        keys = link_keys',a)
+a=p.index('        if (page == 3 && profile && !frozen) {');b=p.index('        if (!running && bb_exit())',a)
 p=p[:a]+p[b:]
-p=patch(p,'pressed = keys & ~previous; previous = keys;\n        if (pressed & (J_LEFT','pressed = keys & ~previous; previous = keys;\n        link_marks();\n        if (pressed & (J_LEFT')
+# The return chord stops a running test; the loop's next pass opens the dialog.
+p=patch(p,'pressed = keys & ~previous; previous = keys;\n        if (pressed & (J_LEFT','pressed = keys & ~previous; previous = keys;\n        if (running && (keys & 0xf0u) == 0xf0u) {\n            running = 0; SC_REG = 0; frozen = shown_running = 0; draw(); continue;\n        }\n        link_marks();\n        if (pressed & (J_LEFT')
 pos=p.rfind('\n}')
 p=p[:pos]+'''\ncleanup:
     running = 0; SC_REG = 0; double_cpu = 0; set_cpu_speed();
-    set_interrupts(VBL_IFLAG); remove_SIO(serial_isr); remove_SIO(nowait_int_handler);
+    set_interrupts(VBL_IFLAG); remove_SIO(serial_isr);
     HIDE_SPRITES;
 '''+p[pos:]
 # Render the original engine through the shared instrument UI.

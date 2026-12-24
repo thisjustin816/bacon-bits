@@ -80,7 +80,7 @@ const uint8_t ui_tiles[128] = {
 };
 const char *modes[] = {"1 BYTE/FRAME", "4 BYTE BURST", "CONTINUOUS", "CUSTOM"};
 const char *profiles[] = {"SUSTAIN", "SCENE WAIT", "UNEQUAL LOAD", "SHARED BALL", "ALL STRESS"};
-const char *failures[] = {"NONE", "CRC/FRAME", "ROLE", "PAYLOAD", "SEQUENCE", "NO SYNC", "RX OVERRUN", "TX UNDERRUN", "SERIAL HANG", "BAD STATE", "BAD BARRIER", "UPDATE ORDER"};
+const char *failures[] = {"NONE", "CRC/FRAME", "ROLE OR TEST", "PAYLOAD", "SEQUENCE", "NO SYNC", "RX OVERRUN", "TX UNDERRUN", "SERIAL HANG", "BAD STATE", "BAD BARRIER", "UPDATE ORDER"};
 
 /* A VBlank must not split the two-byte timer read. */
 uint16_t frame_now(void) {
@@ -226,7 +226,7 @@ void stress_service(uint8_t ticked) {
     if (scene_pending && (uint16_t)(now - scene_started) >= 6u) {
         scene_pending = 0; accept_update(pending_payload, pending_sequence);
     }
-    if (ticked && host && waiting && !deadline_latched && clock_frames - wait_started > reply_budget()) {
+    if (ticked && good && host && waiting && !deadline_latched && clock_frames - wait_started > reply_budget()) {
         if (!deadlines) first_late_sec = elapsed_seconds;
         ++deadlines; deadline_latched = 1;
     }
@@ -317,7 +317,12 @@ void receive(void) {
                 uint32_t now = frames(), gap = now - last_good;
                 if (good && gap > max_gap) { max_gap = gap; max_gap_sec = elapsed_seconds; }
                 if (good && lost && gap > max_recovery) { max_recovery = gap; max_recovery_sec = elapsed_seconds; }
-                if (!good && first_code == 5) first_code = 0;
+                if (!good && (!first_code || first_code == 5)) {
+                    /* The wait for the other console is no part of the run, so
+                       the run clock and the first reply start here. */
+                    first_code = 0; wait_started = now;
+                    elapsed_seconds = 0; second_phase = 0;
+                }
                 ++good; last_good = now; lost = 0;
             }
             if (profile) stress_receive(candidate + 7, seq);
@@ -810,7 +815,9 @@ void main(void) {
     set_bkg_data(246, 6, punctuation_tiles);
     set_sprite_data(0, 1, ball_tiles); set_sprite_tile(0, 0);
     SHOW_BKG; DISPLAY_ON;
-    add_SIO(serial_isr); add_SIO(nowait_int_handler);
+    add_SIO(serial_isr);
+    /* Its default end waits for a safe LCD mode, so a byte that lands inside a
+       tile write cannot make the write miss. */
     set_interrupts(VBL_IFLAG | SIO_IFLAG);
     menu(); shown_running = running; draw();
     for (;;) {

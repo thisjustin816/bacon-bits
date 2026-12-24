@@ -34,8 +34,8 @@ static void link_marks(void) {
  uint8_t kind,x,y,tile,other;uint16_t step,now=frame_now();
  /* A host waiting for an answer has already moved on to the step it sent. */
  step=simulation.epoch;if(host && waiting)--step;
- if(step!=mark_step){mark_step=step;mark_since=now;mark_overdue=0;}
- else if((uint16_t)(now-mark_since)>MARK_FRAMES)mark_overdue=1;
+ if(step!=mark_step || !good){mark_step=step;mark_since=now;mark_overdue=0;}
+ else if(running && (uint16_t)(now-mark_since)>MARK_FRAMES)mark_overdue=1;
  if(page || link_detail || !profile || (frozen && mark_shown!=MARK_HIDDEN))return;
  kind=!agreed?MARK_NONE:agreed==2u?MARK_CROSS:lost?MARK_LOST:running && !mark_overdue?MARK_LIVE:MARK_HELD;
  if(kind==mark_shown && step==mark_drawn)return;
@@ -129,12 +129,12 @@ void draw(void) {
  char value[14];uint16_t ov,un;uint8_t fresh=link_view!=page;
  if(fresh){link_status_shown=0;link_marks_hide();link_body();link_view=page;ui_scene_redraw();}
  if(page==0 && !link_detail){
-  /* The cable crosses the picture's top two rows. */
+  /* The cable's squares move over nine columns of the picture's top two rows. */
   if(fresh){ui_scene(2,(uint8_t)good);ui_text(1,13,host?"Host":"Peer");ui_text(14,13,host?"Peer":"Host");}
-  else ui_scene_rows((uint8_t)good,0,2);
+  else ui_scene_part((uint8_t)good,4,0,9,2);
   if(running)service();
   ui_count(6,9,good,8);
-  link_status(failed()?failures[first_code]:!good?"Waiting for peer":"Packets accepted");
+  link_status(failed()?failures[first_code]:!good?host?"Waiting for peer":"Waiting for host":"Packets accepted");
  }else if(page==0 && link_detail>=4)link_snapshot();
  else if(page==0){
   if(link_detail==1){ui_value(0,"Good",good,0);if(running)service();ui_value(1,"CRC",crc_errors,0);if(running)service();ui_value(2,"Sequence",seq_errors,0);if(running)service();ui_value(3,"Payload",data_errors,0);}
@@ -157,7 +157,7 @@ void draw(void) {
  else if(page==2 && link_detail==3)link_status("Last over 75%");
  else if(page || link_detail)link_status(failed()?failures[first_code]:!profile && page==1?"Sustain profile":"Detailed view");
  {char *end=link_time(value,elapsed_seconds);uint8_t x=19u-(uint8_t)(end-value);
-  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good?"Wait":elapsed_seconds>=PASS_SECONDS?"Pass":running?(frozen?"Held":"Running"):"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
+  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good?"Wait":profile && mark_overdue?"Stalled":elapsed_seconds>=PASS_SECONDS?"Pass":running?(frozen?"Held":"Running"):"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
  if(running)service();
 }
 static void link_detail_change(uint8_t pressed) {

@@ -68,7 +68,7 @@ changes between the traffic, shared-state and timing pages. A or Up/Down
 changes the detail page. Select holds or resumes the displayed results while
 the test continues. Link takes a button reading once two frames
 agree, so a return chord whose buttons land a frame apart opens the dialog
-instead of acting on Start alone.
+instead of acting on Start alone. The chord stops a running test first.
 
 The test opens on the traffic page's drawing of the two consoles, this one on
 the left. The squares on its cable advance with accepted packets. The ball on
@@ -109,7 +109,15 @@ late with no fault on the wire. Compare late updates only between runs with
 the same settings. The first failure keeps its
 expected and received values. No peer is Wait, and a clean run needs ten
 minutes before reporting Pass. Waiting for the other console, however long,
-is not a failure; the first packet ends the wait.
+is not a failure; the first packet ends the wait, starts the run clock at 0:00
+and starts the time of the first reply. Stalled in place of Running or Pass
+means that packets arrive but no step has been accepted for ten seconds.
+
+Read both verdicts before stopping either console. An end can't tell a stopped
+partner from an unplugged cable, so the one left running reports No sync or
+CRC/frame and Fail, also after a Pass. Role or test means that the packets come
+from an end with the same role, or from one that runs Sustain while this one
+runs another test.
 
 The traffic page's last four views keep the state when the first failure
 opened, until the next test starts: SB, SC, IF, IE, KEY1 and LY, read one
