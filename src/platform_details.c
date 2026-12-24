@@ -37,7 +37,7 @@ static void draw(uint8_t pick,uint8_t failed,uint8_t signature){char s[3],page[6
 
 }
 void pd_show(void) BANKED {uint8_t key,old=0,pick=0,failed=!!pd_mask,signature=0,n,shown;
- if(failed)while(!(pd_mask&(1u<<pick)))++pick;draw(pick,failed,signature);shown=pick|(failed<<4)|(signature<<5);while(joypad())vsync();
+ if(failed)while(!(pd_mask&(1u<<pick)))++pick;draw(pick,failed,signature);shown=pick|(failed<<4)|(signature<<5);ui_release();
  for(;;){vsync();key=joypad();n=key&~old;old=key;if(n&J_B)break;
  if((n&J_SELECT) && pd_cgb)signature^=1;
  if(n&J_A){failed=(!failed && pd_mask);if(failed && !(pd_mask&(1u<<pick)))while(!(pd_mask&(1u<<pick)))pick=(pick+1)%13;}
@@ -45,7 +45,7 @@ void pd_show(void) BANKED {uint8_t key,old=0,pick=0,failed=!!pd_mask,signature=0
  /* Redraw only when the view changed; an identical redraw blinks the screen.
     Without CGB readings every view is the same. */
  if(n && pd_cgb && shown!=(pick|(failed<<4)|(signature<<5))){draw(pick,failed,signature);shown=pick|(failed<<4)|(signature<<5);}
- }while(joypad())vsync();
+ }ui_release();
 }
 
 uint8_t pd_likely;
@@ -67,7 +67,7 @@ static void summary(void) {
 }
 void pd_summary(void) BANKED {
  uint8_t key,old=0,n,candidate=0;
- summary();while(joypad())vsync();
+ summary();ui_release();
  for(;;){vsync();if(bb_exit()){move_sprite(0,0,0);return;}key=bb_keys;
   if(!key){old=candidate=0;continue;}
   if(key!=candidate){candidate=key;continue;}

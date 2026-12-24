@@ -99,7 +99,8 @@ in monochrome, and titles and names that must fit or follow their page.
 `readings_sameboy` changes the wave voice's level at several pitches and requires
 wave RAM to keep its shape, because a trigger on a running wave channel corrupts
 it on a monochrome Game Boy and PyBoy doesn't model that. It also requires
-Platform to name both Super Game Boys. A Super Game Boy answers a cartridge only
+Platform to name both Super Game Boys, and B in the return dialog to stay in
+Flicker 60 times over, since SameBoy's buttons bounce as they come up. A Super Game Boy answers a cartridge only
 when its header asks for one, so the build sets that flag. `--build` points either
 suite at another build folder.
 `rtc` and `hardware_sameboy` reopen the clock after each run that changes it and

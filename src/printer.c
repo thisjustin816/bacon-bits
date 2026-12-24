@@ -208,7 +208,7 @@ void printer_run(void) BANKED {
    if(n&J_RIGHT){if(*v<high)++*v;}else if(*v>low)--*v;
   }
   }
-  if(n&J_A){ui_status("Sending");if(page)check();else{bb_cpu(prn_fast);job();bb_cpu(0);}while(joypad())vsync();old=0;}
+  if(n&J_A){ui_status("Sending");if(page)check();else{bb_cpu(prn_fast);job();bb_cpu(0);}ui_release();old=0;}
   if(n){if(page)check_view();else view();}
  }
  bb_cpu(was_fast);

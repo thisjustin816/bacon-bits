@@ -77,7 +77,7 @@ void ui_corner(const char *text) {
 }
 /* A button bounces as it closes, so one released reading proves nothing: the
    screen after a list would take the still-held button as a new press. */
-static void ui_release(void) {uint8_t quiet=0;while(quiet<3u){vsync();quiet=joypad()?0:quiet+1u;}}
+void ui_release(void) {uint8_t quiet=0;while(quiet<3u){vsync();quiet=joypad()?0:quiet+1u;}}
 uint8_t ui_confirm(const char *message) {
  uint8_t key,old=0,yes=0;
  ui_screen("Confirm","");ui_text((20u-strlen(message))/2u,UI_FIELD,message);ui_text(5,9,"No");ui_text(5,12,"Yes");

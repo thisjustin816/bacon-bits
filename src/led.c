@@ -43,7 +43,7 @@ void led_run(void) BANKED {
  last_page=255;
  uint8_t key,old=0,n,row=0,detail=0,phase=0,preset;uint16_t since=0;
 #ifdef BB_MBC3
- ui_screen("Cart LED","");ui_text(2,7,"MBC5 RGB cart");ui_text(2,10,"Required");while(joypad())vsync();while(!(joypad()&J_B))vsync();while(joypad())vsync();return;
+ ui_screen("Cart LED","");ui_text(2,7,"MBC5 RGB cart");ui_text(2,10,"Required");ui_release();while(!(joypad()&J_B))vsync();ui_release();return;
 #endif
  preset=ui_presets("Cart LED presets",presets,notes,seen);if(preset==255)return;seen=1;if(preset){led_mode=preset;led_period=60;}
  led_active=0;view(detail,row);
