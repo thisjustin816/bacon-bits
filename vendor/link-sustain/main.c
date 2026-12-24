@@ -238,17 +238,15 @@ void begin_update(void) {
     waiting = 1; deadline_latched = 0; wait_started = frames();
 }
 
+/* Packet n always takes slot n % TX_BUFFERS, which keeps seven packets ahead so
+   a redraw or bad-frame scan has headroom. A search for a free slot from active
+   would send two packets in the wrong order when the interrupt moves active on
+   during the search. */
 void refill(void) {
-    uint8_t b, i;
-    /* Keep seven packets ahead so a redraw or bad-frame scan has headroom. */
-    for (i = 1; i != TX_BUFFERS; ++i) {
-        b = (active + i) & TX_MASK;
-        if (!ready[b]) {
-            make_packet((uint8_t *)tx[b], next_tx++);
-            ready[b] = 1;
-            return;
-        }
-    }
+    uint8_t b = (uint8_t)next_tx & TX_MASK;
+    if (ready[b]) return;
+    make_packet((uint8_t *)tx[b], next_tx++);
+    ready[b] = 1;
 }
 
 /* Interrupts off for masked_lines scanlines, once a frame: the serial

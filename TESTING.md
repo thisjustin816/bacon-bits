@@ -195,6 +195,11 @@ out in the suite. A console that is alone must show none, both consoles must
 pass through the same steps, and a stop must leave rings. SameBoy's linked
 core gives each side a perfect cable, so faults are left to the other suites.
 
+`link_order` makes the serial interrupt's change to the packet queue at each
+instruction of `refill` before the packet is built, and requires the waiting
+packets to stay in order. A wrong order reads as Sequence errors on a good
+cable, and the cable suites reach those few cycles too rarely to depend on.
+
 `link_times` unplugs the free-running cable three times, for 40, 170 and 90
 frames, with the run clock moved on before each. The times of the longest
 reply, gap, recovery and first late reply, and the count and list of replies
@@ -207,8 +212,8 @@ rings at the other after ten seconds.
 Paced, Burst, Full and Full on the fast wire must stay clean and move the
 bytes in the suite's table: Paced and Burst within 1%, Full within 3%. A redraw
 takes its time from the traffic, so those figures change with the page on
-screen: Sustain moves 3% to 10% more than in v1.3.0, whose traffic page took
-about four times as long to redraw. Compare runs made with one version. All
+screen: Sustain moves 3% to 13% more than in v1.3.0, whose traffic page took
+about four times as long to redraw and whose refill searched the queue. Compare runs made with one version. All
 load at Burst and Full must move at least what it moved in v1.3.0, which opened
 on another page. The loop's work, not the wire, limits Full, so the fast wire
 moves no more bytes; the host must clock the wire at 16 cycles a bit on it

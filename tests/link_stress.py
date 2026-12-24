@@ -33,8 +33,8 @@ BURST_DEFAULT,IDLE_DEFAULT=4,6
 IDLE_0US,IDLE_488US=0,4
 MASKED_8,MASKED_64=4,7
 # Peer bytes in 420 frames under Sustain, by CPU speed.
-BASELINE={0:{'Paced':371,'Burst':703,'Full':929,'Full on the fast wire':929},
-          1:{'Paced':410,'Burst':1276,'Full':1501,'Full on the fast wire':1501}}
+BASELINE={0:{'Paced':371,'Burst':703,'Full':985,'Full on the fast wire':985},
+          1:{'Paced':410,'Burst':1276,'Full':1568,'Full on the fast wire':1568}}
 # Peer bytes in 420 frames under All load in v1.3.0, by CPU speed.
 FLOOR={0:{'All load, Burst':700,'All load, Full':855},1:{'All load, Burst':1264,'All load, Full':1405}}
 TOLERANCE={'Paced':0.01,'Burst':0.01,'Full':0.03,'Full on the fast wire':0.03}

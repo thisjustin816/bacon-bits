@@ -13,7 +13,8 @@ which leaves out a packet already counted as rejected, its 32-bit interval
 clock, its Custom rate with Burst, Idle and Mask settings, its first-failure
 snapshot, the run-clock times of the longest reply, gap and recovery and of
 the first late reply, the count and list of replies over 75% of the budget,
-and the rule that the wait for the other console is not a failure were added
+the rule that the wait for the other console is not a failure, and a packet
+queue that keeps its order when an interrupt lands during a refill were added
 here. Rumble Pulse is kept unchanged.
 `tools/adapt.py` generates banked entry points and the return-to-menu hooks
 in `build/adapted/`. It also replaces the standalone ball page with markers on
