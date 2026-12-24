@@ -1,5 +1,5 @@
 """Small libretro driver for scripted SameBoy checks, with direct memory maps."""
-import ctypes as c
+import ctypes as c,struct
 from pathlib import Path
 from PIL import Image
 class Variable(c.Structure):_fields_=[('key',c.c_char_p),('value',c.c_char_p)]
@@ -16,13 +16,16 @@ INPUT=c.CFUNCTYPE(c.c_int16,c.c_uint,c.c_uint,c.c_uint,c.c_uint)
 RUMBLE=c.CFUNCTYPE(c.c_bool,c.c_uint,c.c_uint,c.c_uint16)
 class SameBoy:
  BUTTONS={'b':0,'select':2,'start':3,'up':4,'down':5,'left':6,'right':7,'a':8}
+ VARIABLES={}
  def __init__(self,core,rom,model='Game Boy Color'):
   self.lib=c.CDLL(str(core));self.held=set();self.maps={};self.image=None;self.frame=0;self.transitions=[];self.samples=[];self.model=model.encode();self.directory=b'/tmp';self.pixel_format=1
   self.callbacks=[ENV(self.environment),VIDEO(self.video),AUDIO(lambda l,r:None),BATCH(self.audio),POLL(lambda:None),INPUT(self.input),RUMBLE(self.rumble)]
   for name,callback in zip(['environment','video_refresh','audio_sample','audio_sample_batch','input_poll','input_state'],self.callbacks):getattr(self.lib,'retro_set_'+name)(callback)
   self.lib.retro_load_game.argtypes=[c.POINTER(Game)];self.lib.retro_load_game.restype=c.c_bool
   self.lib.retro_get_memory_data.argtypes=[c.c_uint];self.lib.retro_get_memory_data.restype=c.c_void_p
-  self.lib.retro_init();self.rom_data=c.create_string_buffer(Path(rom).read_bytes());self.path=str(rom).encode()
+  self.lib.retro_init();self.load(rom)
+ def load(self,rom):
+  self.rom_data=c.create_string_buffer(Path(rom).read_bytes());self.path=str(rom).encode()
   assert self.lib.retro_load_game(c.byref(Game(self.path,c.cast(self.rom_data,c.c_void_p),len(self.rom_data)-1,None)))
  def environment(self,command,data):
   command &=0xffff
@@ -30,7 +33,7 @@ class SameBoy:
   if command in [9,31]:c.cast(data,c.POINTER(c.c_char_p))[0]=self.directory;return True
   if command==15:
    var=c.cast(data,c.POINTER(Variable)).contents
-   values={b'sameboy_model':self.model,b'sameboy_color_correction_mode':b'disabled',b'sameboy_high_pass_filter_mode':b'off',b'sameboy_rumble':b'rumble-enabled games'}
+   values={b'sameboy_model':self.model,b'sameboy_color_correction_mode':b'disabled',b'sameboy_high_pass_filter_mode':b'off',b'sameboy_rumble':b'rumble-enabled games',**self.VARIABLES}
    if var.key in values:var.value=values[var.key];return True
    return False
   if command==17:c.cast(data,c.POINTER(c.c_bool))[0]=False;return True
@@ -65,3 +68,31 @@ class SameBoy:
   raise KeyError(hex(address))
  def vram(self):return c.string_at(self.lib.retro_get_memory_data(3),0x4000)
  def close(self):self.lib.retro_unload_game();self.lib.retro_deinit()
+class SameBoyPair(SameBoy):
+ """Two consoles on SameBoy's own link cable, side by side in one image."""
+ LINKED=0x101
+ def __init__(self,core,rom,model='Game Boy Color'):
+  self.VARIABLES={b'sameboy_link':b'enabled',b'sameboy_screen_layout':b'left-right'}
+  for n in (b'1',b'2'):self.VARIABLES.update({b'sameboy_model_'+n:model.encode(),b'sameboy_color_correction_mode_'+n:b'disabled'})
+  self.pads=[set(),set()];super().__init__(core,rom,model)
+ def load(self,rom):
+  self.lib.retro_load_game_special.argtypes=[c.c_uint,c.POINTER(Game),c.c_size_t];self.lib.retro_load_game_special.restype=c.c_bool
+  self.lib.retro_serialize_size.restype=c.c_size_t;self.lib.retro_serialize.argtypes=[c.c_void_p,c.c_size_t];self.lib.retro_serialize.restype=c.c_bool
+  self.rom_data=c.create_string_buffer(Path(rom).read_bytes());self.path=str(rom).encode()
+  games=(Game*2)(*[Game(self.path,c.cast(self.rom_data,c.c_void_p),len(self.rom_data)-1,None)]*2)
+  assert self.lib.retro_load_game_special(self.LINKED,games,2)
+ def input(self,port,device,index,button):return int(button in self.pads[port]) if port<2 else 0
+ def tap(self,console,key,after=20):self.pads[console]={self.BUTTONS[key]};self.tick(8);self.pads[console]=set();self.tick(after)
+ def screen(self,console):return self.image.crop((160*console,0,160*console+160,144))
+ def ram(self):
+  """Each console's work RAM, C000 up. The core maps none of it for a linked
+  pair, so it comes from the BESS block in each half of a save state."""
+  size=2*self.lib.retro_serialize_size();data=c.create_string_buffer(size)
+  assert self.lib.retro_serialize(data,size)
+  raw=data.raw;found=[];at=0
+  while (at:=raw.find(b'CORE',at))>=0:
+   if struct.unpack_from('<I',raw,at+4)[0]==0xd0:found.append(at+8)
+   at+=4
+  assert len(found)==2,('Expected one save state from each console',found)
+  between=found[1]-found[0];length,offset=struct.unpack_from('<II',raw,found[0]+0x98)
+  return [raw[offset+between*i:offset+between*i+length] for i in range(2)]

@@ -14,6 +14,7 @@ uint8_t bb_joypad(void) NONBANKED;
 #define UI_FAIL 108
 #define UI_ACTIVE 109
 #define UI_LINK_BALL 110
+#define UI_LINK_RING 111
 #define UI_ART 112
 #define UI_FOCUS 232
 #define UI_FOCUS_EXTRA 61
@@ -87,6 +88,7 @@ void printer_run(void) BANKED;
 void rumble_view(void) BANKED;
 void rumble_ui_reset(void) BANKED;
 void ui_scene(uint8_t scene,uint8_t frame) BANKED;
+void ui_scene_rows(uint8_t frame,uint8_t first,uint8_t rows) BANKED;
 void ui_scene_reset(void) BANKED;
 void ui_scene_border(uint8_t item) BANKED;
 void ui_focus(uint8_t item,uint8_t fresh) BANKED;

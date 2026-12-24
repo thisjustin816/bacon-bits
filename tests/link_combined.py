@@ -16,7 +16,10 @@ def patch(path,edits):
 # The native suite's one instruction hook now points into ROM bank 2.
 patch(d/'tests/paired.py',[('p.hook_register(0, syms["_begin_update"],','p.hook_register(syms["_begin_update"] >> 16, syms["_begin_update"] & 0xffff,',1)])
 # The combined ROM shows the verdict as text on row 17, not as colored rows 2 and 3.
+# Its pages end at Timing, and a stress test opens on the traffic page.
 patch(d/'tests/features.py',[
+ ('assert get("page") == 3','assert get("page") == 0',2),
+ ('        press("right"); assert get("page") == 0\n','',1),
  ('screen_row(p, 2, 7)','screen_row(p, 17, 8)',2),
  ('has_color(screen_row(p, 3), is_red)',"verdict().startswith('FAIL')",4),
  ('has_color(screen_row(p, 3), is_green)',"verdict().startswith('PASS')",2),

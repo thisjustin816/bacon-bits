@@ -39,6 +39,15 @@ uint16_t scene_started, last_load;
 /* Intervals that can outlast sys_time's 18-minute wrap use the 32-bit clock. */
 uint32_t clock_frames, last_good, wait_started, max_reply, max_gap, max_recovery;
 uint16_t clock_seen;
+/* The run clock, elapsed_seconds, when each maximum was recorded and when the
+   first reply went over budget. near_replies counts accepted replies longer
+   than 75% of the budget; the last NEAR_KEPT of them are kept in a ring, their
+   frames capped at 65535. */
+#define NEAR_KEPT 4u
+uint32_t max_reply_sec, max_gap_sec, max_recovery_sec, first_late_sec;
+uint32_t near_replies, near_sec[NEAR_KEPT];
+uint16_t near_frames[NEAR_KEPT];
+uint8_t near_next;
 uint32_t pending_sequence;
 uint32_t updates, barriers, state_errors, barrier_errors, epoch_errors, deadlines, stale_replies;
 volatile uint16_t busy_checksum;
@@ -113,6 +122,7 @@ void serial_isr(void) {
 uint8_t first_error_open(void) { return !first_code || (first_code == 5 && !good); }
 
 uint8_t burst(void);
+uint16_t reply_budget(void);
 void latch(uint8_t code, uint32_t seq) {
     if (first_error_open() && code != first_code) {
         first_code = code;
@@ -152,7 +162,12 @@ void accept_update(const uint8_t *payload, uint32_t sequence) {
         if (simulation.command == STRESS_SCENE) ++barriers; else ++updates;
         if (host) {
             duration = frames() - wait_started;
-            if (duration > max_reply) max_reply = duration;
+            if (duration > max_reply) { max_reply = duration; max_reply_sec = elapsed_seconds; }
+            if (duration * 4u > reply_budget() * 3u) {
+                ++near_replies;
+                near_sec[near_next] = elapsed_seconds; near_frames[near_next] = duration > 65535ul ? 65535u : (uint16_t)duration;
+                near_next = (near_next + 1u) % NEAR_KEPT;
+            }
             waiting = 0;
         }
     } else if (result == STRESS_STALE) {
@@ -212,6 +227,7 @@ void stress_service(uint8_t ticked) {
         scene_pending = 0; accept_update(pending_payload, pending_sequence);
     }
     if (ticked && host && waiting && !deadline_latched && clock_frames - wait_started > reply_budget()) {
+        if (!deadlines) first_late_sec = elapsed_seconds;
         ++deadlines; deadline_latched = 1;
     }
 }
@@ -301,8 +317,8 @@ void receive(void) {
             expected = seq + 1u; have_seq = 1; rejected = 0;
             {
                 uint32_t now = frames(), gap = now - last_good;
-                if (good && gap > max_gap) max_gap = gap;
-                if (good && lost && gap > max_recovery) max_recovery = gap;
+                if (good && gap > max_gap) { max_gap = gap; max_gap_sec = elapsed_seconds; }
+                if (good && lost && gap > max_recovery) { max_recovery = gap; max_recovery_sec = elapsed_seconds; }
                 if (!good && first_code == 5) first_code = 0;
                 ++good; last_good = now; lost = 0;
             }
@@ -628,6 +644,7 @@ void start_test(void) {
     first_wanted_epoch = first_got_epoch = first_wanted_hash = first_got_hash = 0;
     waiting = deadline_latched = scene_pending = 0;
     updates = barriers = state_errors = barrier_errors = epoch_errors = deadlines = stale_replies = 0;
+    max_reply_sec = max_gap_sec = max_recovery_sec = first_late_sec = near_replies = near_next = 0;
     max_reply = max_gap = max_recovery = busy_checksum = 0; last_load = 0xffffu;
     clock_seen = frame_now(); clock_frames = 0;
     stress_init(&simulation);

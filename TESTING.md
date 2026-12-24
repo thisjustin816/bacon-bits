@@ -187,11 +187,30 @@ and count no error. A bit flipped in a packet's payload must count as one CRC
 error and no SEQ error, a dropped edge must recover without a two-second gap, and a 40-frame
 unplug must count one host dropout and packets missing at the peer.
 
+`link_marks` runs two linked consoles in SameBoy, on Color and on monochrome,
+with the host's role on each console in turn and the test switched on late on
+each. On every frame it reads the markers on both drawn Game Boys from the
+pixels and requires them where the count of accepted steps puts them, worked
+out in the suite. A console that is alone must show none, both consoles must
+pass through the same steps, and a stop must leave rings. SameBoy's linked
+core gives each side a perfect cable, so faults are left to the other suites.
+
+`link_times` unplugs the free-running cable three times, for 40, 170 and 90
+frames, with the run clock moved on before each. The times of the longest
+reply, gap, recovery and first late reply, and the count and list of replies
+over 75% of the budget, must match the suite's own log of the run and the text
+on the Timing page. It also requires a lone ring while no packets come, balls
+again after recovery, crosses at the end that finds a changed state bit, and
+rings at the other after ten seconds.
+
 `link_stress` runs the same cable with the rate settings at both CPU speeds.
 Paced, Burst, Full and Full on the fast wire must stay clean and move the
-same bytes per run as the build before Custom pacing: Paced and Burst within
-1%, Full within 3%, since it moves about 1.5% fewer, the cost of the 32-bit
-interval clock. The loop's work, not the wire, limits Full, so the fast wire
+bytes in the suite's table: Paced and Burst within 1%, Full within 3%. A redraw
+takes its time from the traffic, so those figures change with the page on
+screen: Sustain moves 3% to 10% more than in v1.3.0, whose traffic page took
+about four times as long to redraw. Compare runs made with one version. All
+load at Burst and Full must move at least what it moved in v1.3.0, which opened
+on another page. The loop's work, not the wire, limits Full, so the fast wire
 moves no more bytes; the host must clock the wire at 16 cycles a bit on it
 and 512 otherwise, halved at double speed. Each case must also find the Burst,
 Idle and masked-lines steps it set held on each end. Custom bursts of 8 bytes

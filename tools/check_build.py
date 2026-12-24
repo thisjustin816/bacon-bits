@@ -65,7 +65,7 @@ def art_tiles(name):return len(re.findall(r'0x[\da-fA-F]{2}',re.search(name+r'\[
 chrome=int(re.search(r'set_bkg_data\(UI_CHROME,(\d+),bb_chrome\)',main_source)[1]);probes=int(re.search(r'set_bkg_data\(UI_PASS,(\d+),bb_probes\)',main_source)[1])
 assert art_tiles('bb_font')==ui['UI_FONT_COUNT'] and art_tiles('bb_chrome')==chrome and art_tiles('bb_probes')==probes,(art_tiles('bb_font'),art_tiles('bb_chrome'),art_tiles('bb_probes'))
 assert ui['UI_FONT_COUNT']<=ui['UI_CHROME'] and ui['UI_CHROME']+chrome<=ui['UI_PASS'],'Chrome overlaps the font or the probe marks'
-assert ui['UI_PASS']+probes<=ui['UI_LINK_BALL']<ui['UI_ART'],'Link sprite overlaps the font or instruments'
+assert ui['UI_PASS']+probes<=ui['UI_LINK_BALL']<ui['UI_LINK_RING']<ui['UI_ART'],'Link sprites overlap the font or instruments'
 assert len(counts)==9 and max(counts)<=128,counts
 assert ui['UI_ART']+max(counts)<=ui['UI_FOCUS'],'Instrument tiles overlap the focus border'
 focus_slots=eval(re.search(r'^ slots=(.+)$',(ROOT/'tools/controls_art.py').read_text(),re.M)[1],{'range':range,'list':list})

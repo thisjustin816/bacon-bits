@@ -108,6 +108,7 @@ jobs:
           - {name: link_long, id: link_long, args: link_long}
           - {name: link_stress, id: link_stress, args: link_stress}
           - {name: link_snapshot, id: link_snapshot, args: link_snapshot}
+          - {name: link_times, id: link_times, args: link_times}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

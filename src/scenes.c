@@ -21,6 +21,14 @@ void ui_scene(uint8_t scene,uint8_t frame) BANKED {
  prior_scene=scene;prior_frame=frame&3u;
 }
 
+/* Change pose by rewriting only the map rows that move. It does not wait for
+   VBlank: Link redraws between bytes, and a wait would slow the traffic. */
+void ui_scene_rows(uint8_t frame,uint8_t first,uint8_t rows) BANKED {
+ const uint8_t *size=scene_sizes[prior_scene];
+ prior_frame=frame&3u;
+ set_bkg_tiles(size[1],size[2]+first,size[3],rows,scene_maps[prior_scene][prior_frame]+first*size[3]);
+}
+
 /* Restore only the old focus perimeter; centered labels stay resident. */
 void ui_scene_border(uint8_t item) BANKED {
  const uint8_t *map=scene_maps[prior_scene][prior_frame];

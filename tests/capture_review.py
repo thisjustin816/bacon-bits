@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as td:
     # Slowdown runs its Pulse preset.
     if pick==12:press('down');press('down')
     press('a');p.tick(60,True)
-   if pick==1:press('start');press('right')
+   if pick==1:press('start')
    if pick==3:press('a')
    if pick==4:p.button_press('up');p.button_press('right');p.tick(16,True)
    if pick==6:press('a');press('down');press('a',after=40)
