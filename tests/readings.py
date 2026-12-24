@@ -16,7 +16,7 @@ def wait(c,done,frames):
 def write_record(c):
  """Write all eight banks, which leaves a record for Burn In to watch."""
  c.go(6);c.preset(2);c.press('down');c.press('right');c.press('a');c.press('down');c.press('a')
- wait(c,lambda:'SRAM result' in c.row(4),9000);assert 'Pass' in c.row(6),c.text();c.press('b');c.press('b')
+ wait(c,lambda:'SRAM result' in c.row(4),9000);c.tick(8);assert 'Pass' in c.row(6),c.text();c.press('b');c.press('b')
 def clock(preset,read=None):
  """Run a clock test; read replaces every register read, as on a cartridge whose clock never answers."""
  c=Cart(MBC3);c.go(2);c.preset(preset)
@@ -133,6 +133,13 @@ def repeat():
   c=Cart(MBC5);c.go(test);c.preset(preset)
   for k in keys:c.press(k)
   hold(c,key,lambda:c.get(name,size),target,900);c.close()
+def burn_hours():
+ """The run time keeps to its five columns: minutes, then hours, then whole hours."""
+ c=Cart(MBC5);c.go(7);c.preset(2);c.press('right');c.press('right');c.press('a');at=c.syms['_burn_seconds']
+ for seconds,text in ((3540,'59:00'),(3600,'1h00'),(359940,'99h59'),(360000,'100h'),(3600000,'1000h')):
+  for i in range(4):c.p.memory[at+i]=seconds>>8*i&255
+  c.tick(50);shown=c.row(6)[14:19].strip();assert shown[:len(text)-1]==text[:-1] and c.row(6)[9:14]==' Run ' and not c.row(6)[19].isalnum(),(seconds,c.row(6))
+ c.close()
 def grid_width():
  c=Cart(MBC5);c.go(5);c.preset(1);c.press('left',after=30);assert 'Grid' in c.row(6) and ' 2 px' in c.row(10),c.text()
  c.press('a',after=140);im=c.p.screen.image.convert('L');line=[im.getpixel((x,1))>200 for x in range(8)]
@@ -143,7 +150,7 @@ def grid_width():
  assert seen==[4,8,16,2,16,8,4,2],seen
  for _ in range(2):c.press('up')
  c.press('right',after=30);assert 'Checker' in c.row(6) and ' 2 px' in c.row(10),c.text();c.close()
-CASES={n:f for n,f in list(globals().items()) if callable(f) and n in 'clock_dead clock_alive clock_minute clock_title burn_partial burn_record burn_title sram_stop sram_delay led_period led_order display_mono probe_title rumble_name repeat grid_width'.split()}
+CASES={n:f for n,f in list(globals().items()) if callable(f) and n in 'burn_hours clock_dead clock_alive clock_minute clock_title burn_partial burn_record burn_title sram_stop sram_delay led_period led_order display_mono probe_title rumble_name repeat grid_width'.split()}
 def run(name):
  try:CASES[name]();return name,None
  except AssertionError as e:return name,str(e)

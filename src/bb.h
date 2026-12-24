@@ -16,6 +16,10 @@ uint8_t bb_joypad(void) NONBANKED;
 #define UI_LINK_BALL 110
 #define UI_LINK_RING 111
 #define UI_ART 112
+/* Buttons' A, B, Select and Start follow the live D-pad's tiles; Platform's port
+   marks with a wire leg follow its scene. */
+#define UI_FACES 149
+#define UI_STEMS 156
 #define UI_FOCUS 232
 #define UI_FOCUS_EXTRA 61
 /* Screen rows: the box's top border holds the title, fields start below a
@@ -65,6 +69,7 @@ void bb_rumble_start(uint8_t frames) NONBANKED;
 void bb_rumble_stop(void) NONBANKED;
 extern uint8_t selected_test,bb_keys,bb_fast;
 extern const unsigned char bb_font[];
+extern const unsigned char bb_stems[];
 void ui_init(void);
 void ui_clear(void);
 void ui_text(uint8_t x,uint8_t y,const char *s);

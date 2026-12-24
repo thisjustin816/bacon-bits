@@ -68,7 +68,8 @@ Infrared's and Slowdown's presets with an A press that reads released for one
 frame, as a bouncing button can; no instrument may start from the held button. `lettering`, `menu_alignment`,
 `menu_art`, `ui_spacing` and `ui_transitions` cover glyphs, layout, animation,
 focus changes and counter formatting. `ui_transitions` also requires the cards
-below the header to stay visible on every frame of a focus move.
+below the header to stay visible on every frame of a focus move, and A, B,
+Select and Start to fill on the live Buttons page while each is held.
 
 The build regenerates `assets/font.png` from `tools/lettering.py`, so `lettering`
 also compares the font with a SHA-256 digest pinned in `FONT_SHA256` at the top
@@ -95,8 +96,9 @@ The cartridge verifies SRAM with the generator it writes with, so
 answers, a Burn In that stopped before reading the whole ROM, a damaged SRAM
 record and an SRAM check stopped in its pause. It also checks the Cart LED
 interval on every step, the order of its colors past 255 steps, Display's colors
-in monochrome, titles and names that must fit or follow their page, held buttons
-on number settings, and Grid's narrowest width.
+in monochrome, titles and names that must fit or follow their page, Burn In's
+run time up to 1,000 hours, held buttons on number settings, and Grid's
+narrowest width.
 `readings_sameboy` changes the wave voice's level at several pitches and requires
 wave RAM to keep its shape, because a trigger on a running wave channel corrupts
 it on a monochrome Game Boy and PyBoy doesn't model that. It also requires

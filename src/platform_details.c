@@ -55,7 +55,8 @@ static void summary(void) {
  uint8_t i,failed=0;
  ui_init();ui_frame(UI_BOTTOM,"Platform","");ui_scene(1,0);
  for(i=0;i<13;++i)if(pd_mask&(1u<<i))++failed;
- for(i=0;i<12;++i)ui_cell(2+(i%6)*3,i<6?7:13,pd_cgb?((pd_mask&(1u<<i))?UI_FAIL:UI_PASS):UI_EMPTY);
+ set_bkg_data(UI_STEMS,3,bb_stems);
+ for(i=0;i<12;++i){uint8_t state=pd_cgb?((pd_mask&(1u<<i))?1u:0u):2u;ui_cell(2+(i%6)*3,i<6?7:13,i<6?UI_STEMS+state:state==2u?UI_EMPTY:UI_PASS+state);}
  /* The 13th port sits over the chip, half a cell off the grid, so it is a
     sprite drawn with the cell tiles and the body palette. */
  if(_cpu==CGB_TYPE)set_sprite_palette(0,1,cell_palette);else OBP0_REG=0xe4;
@@ -63,7 +64,7 @@ static void summary(void) {
  move_sprite(0,84,72);SHOW_SPRITES;
  ui_text(1,10,pd_hardware);
  ui_status(pd_cgb?display_name():"No CGB probes");
- if(pd_cgb){ui_number(failed<10?13:12,10,failed);ui_text(14,10,"/13");ui_text(1,UI_DETAIL,pd_likely?"Emu likely":"Emu no tells");}
+ if(pd_cgb){ui_number(failed<10?14:13,10,failed);ui_text(15,10,"/13");ui_text(1,UI_DETAIL,pd_likely?"Emu likely":"Emu no tells");}
 }
 void pd_summary(void) BANKED {
  uint8_t key,old=0,n,candidate=0;

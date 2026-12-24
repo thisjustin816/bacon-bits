@@ -13,9 +13,9 @@ def canvas():
  im=Image.new('P',(160,144),0);return im,ImageDraw.Draw(im)
 def chip(d,x,y):
  for i in range(4):
-  d.rectangle((x-4,y+3+i*5,x+27,y+5+i*5),fill=3);d.rectangle((x+3+i*5,y-4,x+5+i*5,y+27),fill=3)
- d.rectangle((x,y,x+23,y+23),fill=3);d.rectangle((x+2,y+2,x+21,y+21),fill=1)
- d.rectangle((x+6,y+6,x+17,y+17),fill=3);d.rectangle((x+9,y+9,x+14,y+14),fill=0)
+  d.rectangle((x-3,y+2+i*5,x+23,y+3+i*5),fill=3);d.rectangle((x+2+i*5,y-3,x+3+i*5,y+23),fill=3)
+ d.rectangle((x,y,x+20,y+20),fill=3);d.rectangle((x+2,y+2,x+18,y+18),fill=1)
+ d.rectangle((x+5,y+5,x+15,y+15),fill=3);d.rectangle((x+8,y+8,x+12,y+12),fill=0)
 def handheld(d,x,y):
  d.rectangle((x+2,y,x+24,y+37),fill=3);d.rectangle((x,y+2,x+26,y+34),fill=3)
  d.rectangle((x+2,y+2,x+24,y+33),fill=1);d.rectangle((x+4,y+4,x+22,y+17),fill=3)
@@ -40,6 +40,36 @@ def tracks(d,x,y,phase):
  for row,step in ((y+11,phase),(y+25,phase//2)):
   d.line((x+12,row,x+61,row),fill=3)
   d.rectangle((x+13+step*12,row-3,x+18+step*12,row+3),fill=2)
+def pocket(d,x,y):
+ # A 16 x 24 handheld for the Link card.
+ d.rectangle((x+1,y,x+14,y+23),fill=3);d.rectangle((x,y+1,x+15,y+22),fill=3)
+ d.rectangle((x+2,y+2,x+13,y+21),fill=1);d.rectangle((x+3,y+3,x+12,y+11),fill=3);d.rectangle((x+5,y+5,x+10,y+9),fill=0)
+ d.rectangle((x+3,y+16,x+7,y+17),fill=3);d.rectangle((x+4,y+15,x+6,y+18),fill=3);d.rectangle((x+10,y+15,x+12,y+17),fill=2)
+def memory(d,x,y,phase):
+ # A memory chip: legs on its long sides only, a notch, and a grid of cells.
+ for i in range(6):
+  for yy in (y,y+20):d.rectangle((x+4+i*7,yy,x+6+i*7,yy+3),fill=3)
+ d.rectangle((x,y+4,x+45,y+19),fill=3);d.rectangle((x+2,y+6,x+43,y+17),fill=1)
+ d.rectangle((x+2,y+10,x+4,y+13),fill=3)
+ for i in range(4):d.rectangle((x+9+i*8,y+8,x+14+i*8,y+15),fill=2 if i==phase&3 else 3)
+def flame(d,x,y,phase):
+ # Burn In: a flame whose tip and core sway between two poses.
+ rows=[(11,13),(10,13),(9,14),(9,15),(8,16),(7,17),(6,17),(5,18),(4,18),(3,19),(2,20),(2,21),(1,21),(1,22),(0,22),(0,22),(0,22),(0,22),(0,22),(1,21),(1,21),(2,20),(3,19),(5,17)]
+ if phase&1:rows=[(22-b,22-a) if i<8 else (a,b) for i,(a,b) in enumerate(rows)]
+ for i,(a,b) in enumerate(rows):d.line((x+a,y+i,x+b,y+i),fill=3)
+ for i,(a,b) in enumerate(rows):
+  if 3<=i<=21:d.line((x+a+2,y+i,x+b-2,y+i),fill=2)
+ core=[(11,11),(10,12),(9,13),(8,13),(8,14),(7,15),(7,15),(7,15),(8,14),(9,13)]
+ for i,(a,b) in enumerate(core):
+  j=i+(1 if phase&1 else 0);d.line((x+a,y+11+j,x+b,y+11+j),fill=1)
+def beam(d,x,y,phase):
+ # Infrared: the two sensors from the instrument's own page, one sending arcs to the other.
+ for xx in (x,x+37):
+  d.rectangle((xx,y+4,xx+8,y+18),fill=3);d.ellipse((xx,y,xx+8,y+8),fill=3);d.rectangle((xx+3,y+5,xx+5,y+14),fill=1)
+  d.line((xx+2,y+19,xx+2,y+24),fill=3);d.line((xx+6,y+19,xx+6,y+22),fill=3)
+ for i in range(3):
+  r=6+i*4;cx=x+9+i*3
+  d.arc((cx-r+3,y+10-r,cx+r+3,y+10+r),-42,42,fill=3 if i==phase%4 else 2,width=2)
 def picture(scene,phase):
  im,d=canvas()
  if scene==8:
@@ -49,20 +79,21 @@ def picture(scene,phase):
    panel(d,x,y)
    if scene==5:
     if i==0:
-     d.rectangle((x+33,y+5,x+40,y+26),fill=3);d.rectangle((x+26,y+12,x+47,y+19),fill=3);d.rectangle((x+55,y+13,x+59,y+17),fill=2)
+     # D-pad at the left, A above and right of B, like the console.
+     d.rectangle((x+16,y+5,x+23,y+28),fill=3);d.rectangle((x+8,y+13,x+31,y+20),fill=3)
+     for bx,by in ((x+52,y+6),(x+40,y+15)):d.ellipse((bx,by,bx+11,by+11),fill=3);d.ellipse((bx+2,by+2,bx+9,by+9),fill=2)
     elif i==1:
      d.rectangle((x+17,y+5,x+56,y+27),fill=3);d.rectangle((x+20,y+8,x+53,y+24),fill=1)
      for yy in range(y+8,y+24,4):
       for xx in range(x+20,x+53,4):
        if ((xx-x)//4+(yy-y)//4)&1:d.rectangle((xx,yy,min(xx+2,x+53),yy+2),fill=0)
-    elif i==2:chip(d,x+24,y+6)
-    else:clock(d,x+25,y+3,phase)
+    elif i==2:memory(d,x+14,y+5,phase)
+    else:flame(d,x+25,y+5,phase)
    elif scene==6:
     if i==0:
-     d.ellipse((x+26,y+4,x+45,y+23),fill=3);d.ellipse((x+29,y+7,x+42,y+20),fill=2 if phase&1 else 1);d.line((x+31,y+23,x+31,y+29),fill=3);d.line((x+40,y+23,x+40,y+29),fill=3)
+     d.ellipse((x+26,y+4,x+45,y+23),fill=3);d.ellipse((x+29,y+7,x+42,y+20),fill=2 if phase&1 else 1);d.line((x+32,y+11,x+32,y+14),fill=0,width=2);d.line((x+31,y+23,x+31,y+29),fill=3);d.line((x+40,y+23,x+40,y+29),fill=3)
     elif i==1:
-     d.rectangle((x+18,y+9,x+28,y+22),fill=3);d.rectangle((x+48,y+9,x+58,y+22),fill=3)
-     for xx in range(x+31,x+45,5):d.line((xx,y+13,xx+2,y+16),fill=2)
+     beam(d,x+14,y+5,phase)
     elif i==3:
      # A printer with a printed strip out of its slot; its lamp blinks.
      d.rectangle((x+28,y+5,x+45,y+14),fill=0);d.rectangle((x+28,y+5,x+28,y+14),fill=1);d.rectangle((x+45,y+5,x+45,y+14),fill=1)
@@ -74,21 +105,26 @@ def picture(scene,phase):
       for xx in range(x+25,x+47,2):
        if ((xx-x)//2+(yy-y)//2+(phase&1))&1:d.rectangle((xx,yy,xx+1,yy+1),fill=1)
      d.rectangle((x+32,y+12,x+39,y+19),fill=2)
-   elif i==0:chip(d,x+24 if i==0 else x+26,y+6)
+   elif i==0:chip(d,x+26,y+7)
    elif i==1:
-    d.rectangle((x+13,y+9,x+24,y+26),fill=3);d.rectangle((x+47,y+9,x+58,y+26),fill=3);d.line((x+24,y+17,x+47,y+17),fill=2,width=2)
-    d.rectangle((x+29+phase*3,y+15,x+32+phase*3,y+19),fill=1)
+    # Two handhelds joined at the top, a byte moving along the cable.
+    pocket(d,x+6,y+6);pocket(d,x+54,y+6)
+    d.line((x+22,y+11,x+53,y+11),fill=3,width=2)
+    d.rectangle((x+26+phase*8,y+9,x+29+phase*8,y+12),fill=2)
    elif i==2:
     if scene==7:clock(d,x+25,y+3,phase)
     else:motor(d,x+18,y+2,phase)
    else:
     for j,h in enumerate([7,15,23,13,9]):d.rectangle((x+23+j*6,y+28-h,x+26+j*6,y+27),fill=2 if (j+phase)%3 else 3)
  elif scene==1:
-  for i in range(12):
-   x=16+i%6*24;y=56 if i<6 else 104;d.line((x+4,y+8 if i<6 else y-1,79,76 if i<6 else 101),fill=1)
-  # The 13th port, a sprite over the chip's top edge.
-  d.line((79,62,79,76),fill=1)
-  chip(d,68,73)
+  # Each port is wired to its own leg with square corners, so every route can be followed.
+  for y in (76,87):d.rectangle((62,y,98,y+2),fill=3)
+  for x in (68,74,80,86,92):d.rectangle((x-1,69,x+1,95),fill=3)
+  d.rectangle((66,71,94,93),fill=3);d.rectangle((68,73,92,91),fill=1);d.rectangle((74,76,86,88),fill=3);d.rectangle((77,79,83,85),fill=0)
+  def wire(*points):
+   d.line(points,fill=2);d.line([(160-px,py) for px,py in points],fill=2)
+  wire((20,62),(20,77),(61,77));wire((44,62),(44,67),(68,67),(68,68));wire((68,62),(68,65),(74,65),(74,68));d.line((80,62,80,68),fill=2)
+  wire((20,103),(20,88),(61,88));wire((44,103),(44,98),(68,98),(68,96));wire((68,103),(68,100),(74,100),(74,96))
  elif scene==2:
   handheld(d,15,62);handheld(d,117,62);d.line([(28,62),(28,56),(130,56),(130,62)],fill=3,width=2)
   for j in range(3):

@@ -215,7 +215,8 @@ chooses a button on the count and timing pages. Taps (short presses) and gaps
 (short releases) have separate counters; Up/Down changes their threshold from
 1-8 frames. A changes hold units between frames and milliseconds. Start opens
 the clear-counts confirmation on the count, timing and diagonal pages. On the
-live page Start is only a tested button, so checking it opens nothing.
+live page Start is only a tested button, so checking it opens nothing. The
+live page draws all eight buttons, and each turns red while it is held.
 
 Select, A and Start act when the button is released, and only when no other
 button was held with it. Holding combinations, or the return chord, leaves the
@@ -310,7 +311,9 @@ capacity is four banks. The MBC5 release can also test eight-bank cartridges.
 Write writes once and verifies; Cycle writes and verifies each pass. Patterns
 are zero, ones, 55, AA, walking one/zero, address, and seeded data. Sixteen bytes
 per bank contain distinct tags to expose aliasing. Results retain the first
-failing bank, decimal offset, expected byte, and read byte.
+failing bank, decimal offset, expected byte, and read byte. While a test runs,
+the window in the drawn memory chip has a mark for each selected bank: filled
+once done, red for the bank in use, and crossed for the first bank that failed.
 
 Bank 0's final 32 bytes are reserved. Sixteen hold the last completed pattern
 configuration; the other sixteen hold RTC recovery. A power-cycle Verify uses
@@ -325,7 +328,8 @@ persistence does not establish physical battery retention.
 Presets cover a quick check, long soak, output load, and read-only SRAM watch.
 Choose 1/5/10/30/60 minutes or continuous operation, three loads, normal/double
 CPU speed, and stop/continue on failure. The instrument shows elapsed time
-(minutes and seconds, then hours and minutes after the first hour), completed
+(minutes and seconds, then hours and minutes after the first hour, and whole
+hours from 100), completed
 cycles, error count, and the ROM bank being checked.
 
 Burn In compares CRC-16 checksums across all eight ROM banks and writes/reads
