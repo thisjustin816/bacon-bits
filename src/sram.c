@@ -17,7 +17,10 @@ static uint8_t value(uint8_t b,uint16_t a){uint16_t x;
  case 4:return 1u<<(a&7);case 5:return ~(1u<<(a&7));case 6:return (uint8_t)(a^(a>>8)^b);
  default:x=a^(ram_seed+b*257u);x^=x<<7;x^=x>>9;x^=x<<8;return (uint8_t)x;}}
 static uint8_t checksum(void){uint8_t i,c=0x71;for(i=0;i<15;++i)c=(c<<1 | c>>7)^record[i];return c;}
-static uint8_t load(void){uint8_t i;bank(0);for(i=0;i<16;++i)record[i]=rd(0xbfe0+i);
+/* Against a record known to be good, the first changed byte is kept as the
+   first failure. */
+static uint8_t load(void){uint8_t i,got;bank(0);for(i=0;i<16;++i){got=rd(0xbfe0+i);
+  if(ram_valid && got!=record[i]){ram_valid=0;ram_first_bank=0;ram_first_address=0x1fe0u+i;ram_want=record[i];ram_got=got;}record[i]=got;}
  ram_valid=record[0]=='B' && record[1]=='B' && record[2]==1 && record[3]>=1 && record[3]<=BB_RAM_BANKS && record[4]<8 && record[15]==checksum();
  if(ram_valid){ram_banks=record[3];ram_pattern=record[4];ram_seed=record[5]|((uint16_t)record[6]<<8);ram_generation=record[7]|((uint16_t)record[8]<<8);}return ram_valid;}
 static void commit(void){uint8_t i;bank(0);++ram_generation;record[0]='B';record[1]='B';record[2]=1;record[3]=ram_banks;record[4]=ram_pattern;record[5]=ram_seed;record[6]=ram_seed>>8;record[7]=ram_generation;record[8]=ram_generation>>8;for(i=9;i<15;++i)record[i]=0;record[15]=checksum();
@@ -43,9 +46,9 @@ void sram_run(void) BANKED {uint8_t key,old=0,n,sel=0,page=0,active=0,done=0,red
  if(preset==3){ram_mode=2;ram_pattern=4;limit=1;}if(preset==4){ram_pattern=7;ram_delay=30;limit=2;}}}
  for(;;){if(!active && !done && redraw){redraw=0;ui_page("SRAM",page?"2/2":"1/2",0x60u|page);if(!page){ui_field(0,"Mode",ram_mode==0?"Verify":ram_mode==1?"Write":"Cycle",sel==0);ui_value(1,"Banks",ram_banks,sel==1);ui_field(2,"Pattern",patterns[ram_pattern],sel==2);ui_field(3,"Passes",limit==0?"1":limit==1?"10":limit==2?"100":"Loop",sel==3);}else{ui_value(0,"Seed",ram_seed,sel==0);ui_value(1,"Delay s",ram_delay,sel==1);ui_field(2,"Tags","16/bank",0);ui_field(3,"Record","32 B",0);}ui_status(ram_mode?"Erases test SRAM":"Read only");}
  vsync();key=joypad();n=key&~old;old=key;
- if(active){if(n&J_B){sram_end();active=0;done=1;result(page,passes);continue;}
-  if(ram_stage){if(sram_step()){++passes;since=bb_frame();}}
-  else if((uint16_t)(bb_frame()-since)>=(uint16_t)ram_delay*60u){if(ram_errors || (limit<3 && passes>=(limit==0?1UL:limit==1?10UL:100UL))){active=0;done=1;result(page,passes);}else sram_begin(ram_mode==2);}
+ if(active){if(n&J_B){sram_end();completed=active=0;done=1;result(page,passes);continue;}
+  if(ram_stage){if(sram_step()){++passes;since=bb_frame();if(ram_errors || (limit<3 && passes>=(limit==0?1UL:limit==1?10UL:100UL))){active=0;done=1;result(page,passes);}}}
+  else if((uint16_t)(bb_frame()-since)>=(uint16_t)ram_delay*60u)sram_begin(ram_mode==2);
   if(active && (uint16_t)(bb_frame()-last_draw)>=16u){
    last_draw=bb_frame();
    ui_hardware(3,0);ui_pad(10,7,ram_stage==1?"Write":ram_stage==2?"Verify":"Pause",8);

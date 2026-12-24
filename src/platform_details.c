@@ -3,7 +3,7 @@
 uint8_t pd_obs[13][4],pd_before,pd_oam[4],pd_cgb;
 uint16_t pd_mask;
 char pd_name[12];
-static const char *const titles[]={"FF72 / FF73","FF74","FF75","OPRI FF6C","PCM FF76/77","RP FF56","VBK FF4F","KEY1 FF4D","KEY0 FF4C","SB FF01","FF4E / FF57","SGB probe","Mode 3 writes"};
+static const char *const titles[]={"FF72 / FF73","FF74","FF75","OPRI FF6C","PCM FF76/77","RP FF56","VBK FF4F","KEY1 FF4D","KEY0 FF4C","SB FF01","FF4E / FF57","SGB probe","Mode 3 RAM"};
 static const char *const expected[]={"5A A5 3C C3","5A A5","8F FF","FE","00 00","2E/3E/02","FE","Bits 7E","FF","00","FF FF","00","00 00"};
 static const char *const reasons[]={"Register storage","Register storage","Bits 4 to 6","Priority mask","Idle APU output","Infrared mask","VRAM bank mask","Unused bits","Post boot value","Serial storage","Unmapped IO","SGB response","Writes mid-line"};
 static const uint8_t counts[]={4,2,2,1,2,1,1,1,1,1,2,1,2};

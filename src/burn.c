@@ -11,7 +11,7 @@ uint16_t burn_first_expected,burn_first_read,burn_first_offset;
 uint8_t burn_first_kind,burn_first_bank,burn_running,burn_bank,burn_ram_status;
 static uint16_t expected[8],crc,offset;
 static uint8_t duration=1,load=1,fast,onfail,output,motor,ram_check;
-static uint8_t seen;
+static uint8_t seen,titled;
 static const char *const presets[]={"","Quick check","Long soak","Output load","SRAM watch"};
 static const char *const notes[]={"Keep settings","1 min / medium","30 min / high load",
 #ifdef BB_MBC3
@@ -44,11 +44,11 @@ static void status_body(uint8_t page){if(!page){uint8_t i;char s[12];
  ui_text(10,6,"Time");ui_pad(10,7,elapsed(s,burn_seconds),9);ui_text(10,9,"Cycles");ui_count(10,10,burn_cycles,9);ui_text(10,12,"Errors");ui_count(17,12,burn_errors,2);
  for(i=0;i<8;++i)ui_cell(10+i,14,burn_first_kind==1 && burn_first_bank==i?UI_FAIL:burn_bank==i?UI_PASS:UI_EMPTY);
 }else{if(burn_first_kind==4){ui_value(0,"RTC reg",burn_first_offset,0);ui_value(1,"Maximum",burn_first_expected,0);ui_value(2,"Read",burn_first_read,0);ui_value(3,"Errors",burn_errors,0);}
- else if(!burn_first_kind){ui_field(0,"Result","No error",0);ui_value(1,"Cycles",burn_cycles,0);ui_value(2,"Seconds",burn_seconds,0);ui_field(3,"Scratch","Pass",0);}
+ else if(!burn_first_kind){ui_field(0,"Result",burn_cycles?"No error":"Partial",0);ui_value(1,"Cycles",burn_cycles,0);ui_value(2,"Seconds",burn_seconds,0);ui_field(3,"Scratch","Pass",0);}
  else {if(burn_first_kind==2)ui_field(0,"Area","Scratch",0);else ui_value(0,"Bank",burn_first_bank,0);
  if(burn_first_kind==1)ui_field(1,"Scope","16K bank",0);else ui_value(1,"Offset",burn_first_offset,0);
  ui_value(2,"Expected",burn_first_expected,0);ui_value(3,"Read",burn_first_read,0);}}ui_line(UI_DETAIL,burn_ram_status==4?"SRAM no record":burn_ram_status==3?"SRAM fail":burn_ram_status==2?"SRAM checked":burn_ram_status==1?"SRAM verify":"SRAM skipped");ui_status(burn_running?"Running":"Stopped");}
-static void status(uint8_t page){ui_screen(page?(burn_first_kind==1?"ROM failure":burn_first_kind==2?"Scratch fail":burn_first_kind==3?"SRAM failure":burn_first_kind==4?"RTC failure":"No failure"):(burn_running?"Burn run":"Burn stop"),page?"2/2":"1/2");status_body(page);}
+static void status(uint8_t page){titled=burn_first_kind;ui_screen(page?(burn_first_kind==1?"ROM failure":burn_first_kind==2?"Scratch fail":burn_first_kind==3?"SRAM failure":burn_first_kind==4?"RTC failure":"No failure"):(burn_running?"Burn run":"Burn stop"),page?"2/2":"1/2");status_body(page);}
 void burn_run(void) BANKED {uint8_t row=0,page=0,key,old=0,n,finished=0,i,pattern=0,ram_active=0,draw_wait=0;uint16_t last=0,delta,chunk,a,now;uint32_t phase=0;
 #ifdef BB_MBC3
  uint8_t rtc_wait=0;
@@ -64,7 +64,9 @@ void burn_run(void) BANKED {uint8_t row=0,page=0,key,old=0,n,finished=0,i,patter
   for(a=0;a<256;++a)bb_shared[a]=(uint8_t)a^pattern;
   for(a=0;a<256;++a){uint8_t got=*(volatile uint8_t *)&bb_shared[a];if(got!=((uint8_t)a^pattern))fail(2,0,a,(uint8_t)a^pattern,got);}++pattern;
   if(ram_active && sram_step()){ram_active=0;burn_ram_status=ram_errors?3:2;if(ram_errors)fail(3,ram_first_bank,ram_first_address,ram_want,ram_got);}
-  if(ram_check && !ram_active && !offset && !burn_bank)ram_active=sram_begin(0);
+  /* A record that was read once and no longer loads is a failed read of the
+     record itself, which the pattern check never covers. */
+  if(ram_check && !ram_active && !offset && !burn_bank){ram_active=sram_begin(0);if(!ram_active && burn_ram_status!=4){burn_ram_status=3;fail(3,ram_first_bank,ram_first_address,ram_want,ram_got);}}
 #ifdef BB_MBC3
   /* One load cycle spans several frames, so count frames rather than
      waiting for an exact frame number the loop may never observe. */
@@ -73,7 +75,7 @@ void burn_run(void) BANKED {uint8_t row=0,page=0,key,old=0,n,finished=0,i,patter
 #endif
   if((n&J_B) || (burn_errors && !onfail) || (minutes[duration] && burn_seconds>=(uint32_t)minutes[duration]*60UL)){burn_running=0;finished=1;if(ram_active)sram_end();outputs_off();status(page);}
   else if(n&J_SELECT){page^=1;status(page);}
-  else if((draw_wait+=delta)>=32u){draw_wait=0;status_body(page);}
+  else if((draw_wait+=delta)>=32u){draw_wait=0;if(page && titled!=burn_first_kind)status(page);else status_body(page);}
   continue;
  }
  if(finished){if(n&J_B)return;if(n&J_SELECT){page^=1;status(page);}if(n&J_START){finished=0;settings(page,row);}continue;}

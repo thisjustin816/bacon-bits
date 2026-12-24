@@ -8,11 +8,14 @@ static const char *const presets[]={"","Pixel check","Color range","Motion check
 static const char *const notes[]={"Keep settings","1 pixel checker","32 gray levels","2 px per frame","30 frame interval"};
 static const char *const names[]={"Solid","Grid","Checker","Stripes","Ramps","Scroll","Flicker"};
 static const char *const colors[]={"White","Black","Gray","Red","Green","Blue"};
+/* The shade a monochrome console shows for each color. */
+static const uint8_t shades[]={0,3,1,2,2,2};
 /* wait is 0 only straight after the loop's own vsync, where a second wait
    would add a frame to every flicker phase. */
 static void palettes(uint8_t flip,uint8_t wait) {
  palette_color_t p[4];uint8_t i,j,k;uint16_t c;
- if(_cpu!=CGB_TYPE){BGP_REG=(flip^display_invert)?0x1b:0xe4;return;}
+ if(_cpu!=CGB_TYPE){if(display_pattern==4)BGP_REG=display_invert?0x1b:0xe4;
+  else {i=shades[display_color]*5u;BGP_REG=(flip^display_invert)?(uint8_t)(i<<4)|15u:0xf0u|i;}return;}
  if(display_pattern==4){for(i=0;i<8;++i){for(j=0;j<4;++j){k=i*4u+j;if(display_invert)k=31u-k;p[j]=display_color==3?RGB(k,0,0):display_color==4?RGB(0,k,0):display_color==5?RGB(0,0,k):RGB(k,k,k);}vsync();set_bkg_palette(i,1,p);}return;}
  switch(display_color){case 1:c=RGB_BLACK;break;case 2:c=RGB(16,16,16);break;case 3:c=RGB_RED;break;case 4:c=RGB_GREEN;break;case 5:c=RGB_BLUE;break;default:c=RGB_WHITE;}
  p[0]=(flip^display_invert)?RGB_BLACK:c;p[1]=p[0];p[2]=p[3]=(flip^display_invert)?c:RGB_BLACK;

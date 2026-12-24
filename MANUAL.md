@@ -155,9 +155,13 @@ observation window, seed day/time, halt, and carry settings. The window is
 A starts or stops observation. Halt and rollover tests require confirmation.
 Halt checks whether the captured time stays fixed. Rollover starts from the
 configured seed, initially day 511 at 23:59:58, and observes the day carry.
-The display separates a tick observation from latch or halt changes. The last
-settings page counts Changed readings: in Latch mode, reads that differed while
-the latch was held; in Halt mode, reads that moved while the clock was halted.
+The display separates a tick observation from latch or halt changes. Latch
+held needs the clock to have moved while the latch hid it, so a stopped clock
+ends with No tick yet or RTC halted. Halt held needs the halt bit to read back
+as set, and Halt not set means it didn't. A clock that stores its registers
+but never counts can still pass Halt, so run Live first. The last settings
+page counts Changed readings: in Latch mode, reads that differed while the
+latch was held; in Halt mode, reads that moved while the clock was halted.
 
 Before a clock-changing test, the ROM saves a recovery record. Stopping or
 returning restores the saved clock with elapsed software time added, unless
@@ -242,9 +246,10 @@ frame, inversion, and a 1-60-frame flicker interval. Each flicker phase lasts
 exactly the set number of frames. A opens the full LCD
 pattern, Left/Right changes patterns, Select inverts, and B restores settings.
 
-The ramp covers all 32 component levels within 128 vertical pixels.
-Monochrome hardware shows its four shades. Test patterns use the complete LCD
-so the interface does not obscure pixels being checked.
+The ramp covers all 32 component levels within 128 vertical pixels. Monochrome
+hardware shows its four shades. There, White and Black are as named, Gray is
+light gray, and Red, Green and Blue are all dark gray. Test patterns use the
+complete LCD so the interface does not obscure pixels being checked.
 
 ## Flicker
 
@@ -308,10 +313,11 @@ failing bank, decimal offset, expected byte, and read byte.
 
 Bank 0's final 32 bytes are reserved. Sixteen hold the last completed pattern
 configuration; the other sixteen hold RTC recovery. A power-cycle Verify uses
-the checked pattern record. Missing or invalid records report Unknown.
-Eight banks cover 65,504 pattern bytes; four cover 32,736. Stopping verification
-does not report Pass. Emulator saved-file persistence does not establish
-physical battery retention.
+the checked pattern record. Missing or invalid records report Unknown. Eight
+banks cover 65,504 pattern bytes; four cover 32,736. The pause falls between
+passes, not after the last one. Stopping a test reports Stopped, or Unknown
+when it left no complete record, and never Pass. Emulator saved-file
+persistence does not establish physical battery retention.
 
 ## Burn In
 
@@ -323,12 +329,16 @@ cycles, error count, and the ROM bank being checked.
 
 Burn In compares CRC-16 checksums across all eight ROM banks and writes/reads
 256 bytes of scratch RAM. The CRC table and cartridge global checksum are
-excluded from those CRCs. The scratch check does not test all work RAM.
-Audio and rumble pulses, or a read-only RTC watch in MBC3, are optional and
-start off. SRAM verification is read-only and reports a missing test record.
-The first failure remains available while later cycles continue. A ROM CRC
-failure identifies a complete bank. SRAM and scratch faults include a byte
-offset. An invalid RTC read records the register, its limit, and its value.
+excluded from those CRCs. The scratch check does not test all work RAM. Audio
+and rumble pulses, or a read-only RTC watch in MBC3, are optional and start
+off. SRAM verification is read-only and reports a missing test record. Once
+the record has been read, losing or changing it counts as an SRAM failure. The
+first failure remains available while later cycles continue. The summary reads
+Partial until all eight ROM banks have been checked once, and No error after
+that. At Light, one pass over the ROM takes longer than the one-minute
+setting. A ROM CRC failure identifies a complete bank. SRAM and scratch faults
+include a byte offset. An invalid RTC read records the register, its limit,
+and its value.
 
 Rumble f sets how many frames the motor runs at the start of each second,
 from 0 to 6. The pulse is timed from VBlank, so it keeps its length at every

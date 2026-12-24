@@ -66,11 +66,11 @@ void rtc_restore(void) BANKED {uint16_t elapsed;if(!rtc_dirty)return;
 }
 static void clear_results(void){rtc_ticks=rtc_latch_errors=rtc_halt_errors=rtc_observations=0;rtc_rollover_seen=0;}
 static void finish(void){
- if(rtc_mode==1){rtc_read(1);if(rtc_valid && rtc_data[0]!=held[0])++rtc_ticks;}
+ if(rtc_mode==1){rtc_read(1);if(rtc_valid && memcmp(rtc_data,held,5))++rtc_ticks;}
  rtc_running=0;rtc_restore();rtc_read(1);
 }
 static uint8_t start(void){uint8_t seed[5];rtc_read(1);if(!rtc_valid)return 0;
- if(rtc_mode>=2){if(!ui_confirm(rtc_mode==2?"Halt clock test?":"Change RTC time?"))return 0;
+ if(rtc_mode>=2){last_page=255;if(!ui_confirm(rtc_mode==2?"Halt clock test?":"Change RTC time?"))return 0;
   rtc_read(1);memcpy(rtc_saved,rtc_data,5);journal_save();rtc_dirty=1;started=bb_frame();
   memcpy(seed,rtc_data,5);
   if(rtc_mode==2)seed[4]|=64;
@@ -90,7 +90,7 @@ static void view(uint8_t page,uint8_t row){
  }else if(page==1){ui_field(0,"Mode",rtc_mode==0?"Live":rtc_mode==1?"Latch":rtc_mode==2?"Halt":"Rollover",row==0);ui_value(1,"Window s",rtc_window,row==1);ui_value(2,"Seed day",rtc_day,row==2);ui_value(3,rtc_mode==1 || rtc_mode==2?"Samples":"Ticks",rtc_mode==1 || rtc_mode==2?rtc_observations:rtc_ticks,0);}
  else if(page==2){ui_value(0,"Hour",rtc_hour,row==0);ui_value(1,"Minute",rtc_minute,row==1);ui_value(2,"Second",rtc_second,row==2);ui_field(3,"Halt",rtc_seed_halt?"Yes":"No",row==3);}
  else {ui_field(0,"Carry",rtc_seed_carry?"Set":"Clear",row==0);ui_value(1,"Changed",changed,0);ui_value(2,"Flags",rtc_data[4],0);ui_field(3,"Restore",rtc_dirty?"Pending":"Clean",0);}
- ui_status(!rtc_valid?"Invalid RTC data":rtc_halt_errors?"Halt changed":rtc_latch_errors?"Latch changed":rtc_rollover_seen?"Rollover seen":rtc_running?"Observing":rtc_mode==1 && rtc_observations>=2?"Latch held":rtc_mode==2 && rtc_observations>=2?"Halt held":rtc_ticks?"Tick observed":rtc_mode==3?"No wrap yet":(rtc_data[4]&64)?"RTC halted":"No tick yet");
+ ui_status(!rtc_valid?"Invalid RTC data":rtc_halt_errors?"Halt changed":rtc_latch_errors?"Latch changed":rtc_rollover_seen?"Rollover seen":rtc_running?"Observing":rtc_mode==1 && rtc_observations>=2 && rtc_ticks?"Latch held":rtc_mode==2 && rtc_observations>=2?((held[4]&64)?"Halt held":"Halt not set"):rtc_ticks?"Tick observed":rtc_mode==3?"No wrap yet":(rtc_data[4]&64)?"RTC halted":"No tick yet");
 }
 void rtc_run(void) BANKED {
  last_page=255;

@@ -63,14 +63,17 @@ void tone_apply(void) {
  if(tone_voice==0){NR10_REG=0;NR11_REG=tone_shape[0]<<6;NR12_REG=(tone_level<<4)|8;NR13_REG=low;NR14_REG=0x80|high;}
  else if(tone_voice==1){NR21_REG=tone_shape[1]<<6;NR22_REG=(tone_level<<4)|8;NR23_REG=low;NR24_REG=0x80|high;}
  else if(tone_voice==2) {
-  /* Wave RAM is written with the DAC off, so reload it only for a new shape. */
+  /* Wave RAM is written with the DAC off, so reload it only for a new shape.
+     The channel runs on while muted, and a trigger while it runs corrupts
+     wave RAM on a monochrome Game Boy, so only a reload triggers. */
+  high&=7;
   if(wave_loaded!=tone_shape[2]){
    NR30_REG=0;
    for(i=0;i<16;++i)*(volatile uint8_t *)(0xff30u+i)=(tone_sample(i*2u)<<4)|tone_sample(i*2u+1u);
-   NR30_REG=0x80;wave_loaded=tone_shape[2];
+   NR30_REG=0x80;wave_loaded=tone_shape[2];high|=0x80;
   }
   NR32_REG=tone_level==0?0:tone_level==1?0x60:tone_level==2?0x40:0x20;
-  NR33_REG=low;NR34_REG=0x80|high;
+  NR33_REG=low;NR34_REG=high;
  } else {NR41_REG=0;NR42_REG=(tone_level<<4)|8;NR43_REG=tone_noise_clock|(tone_shape[3]?8:0);NR44_REG=0x80;}
 }
 void burn_audio(uint8_t voice) BANKED {

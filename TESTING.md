@@ -91,6 +91,17 @@ clear confirmation, how often the Buttons loop reads the pad, and Burn In timing
 and Burn In's SRAM watch passing and then catching a flipped bit.
 The cartridge verifies SRAM with the generator it writes with, so
 `sram_patterns` also compares every written byte with each pattern's definition.
+`readings` covers results the instruments must not claim: a clock that never
+answers, a Burn In that stopped before reading the whole ROM, a damaged SRAM
+record and an SRAM check stopped in its pause. It also checks the Cart LED
+interval on every step, the order of its colors past 255 steps, Display's colors
+in monochrome, and titles and names that must fit or follow their page.
+`readings_sameboy` changes the wave voice's level at several pitches and requires
+wave RAM to keep its shape, because a trigger on a running wave channel corrupts
+it on a monochrome Game Boy and PyBoy doesn't model that. It also requires
+Platform to name both Super Game Boys. A Super Game Boy answers a cartridge only
+when its header asks for one, so the build sets that flag. `--build` points either
+suite at another build folder.
 `rtc` and `hardware_sameboy` reopen the clock after each run that changes it and
 require exit to have restored it. `rumble_return` holds B, Select and Start in
 turn ahead of the rest of the return chord. `burn_faults` runs the Output load

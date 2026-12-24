@@ -16,19 +16,27 @@ void led_send(uint8_t red,uint8_t green,uint8_t blue) BANKED {
  red;green;blue;
 #endif
 }
+/* 240 steps hold a whole number of every sequence. */
+#define LED_STEPS 240u
 static void output(uint8_t phase){uint8_t level;
  if(led_mode==1){led_red=phase%3==0?255:0;led_green=phase%3==1?255:0;led_blue=phase%3==2?255:0;}
  else if(led_mode==2){level=(phase&15u)*17u;led_red=led_green=led_blue=level;}
  else if(led_mode==3){level=(phase&15u)*17u;switch((phase>>4)%3){case 0:led_red=255-level;led_green=level;led_blue=0;break;case 1:led_red=0;led_green=255-level;led_blue=level;break;default:led_red=level;led_green=0;led_blue=255-level;}}
  led_send(led_mode==4 && (phase&1u)?0:led_red,led_mode==4 && (phase&1u)?0:led_green,led_mode==4 && (phase&1u)?0:led_blue);
 }
-static void view(uint8_t detail,uint8_t row){
+static void lamp(void){
+ palette_color_t colors[4]={RGB(31,30,27),0,RGB(23,9,7),RGB(8,5,4)};
+ colors[1]=led_active?RGB(led_sent[0]>>3,led_sent[1]>>3,led_sent[2]>>3):RGB(12,11,10);set_bkg_palette(6,1,colors);
+}
+static void levels(void){
  uint8_t red=led_active?led_sent[0]:led_red,green=led_active?led_sent[1]:led_green,blue=led_active?led_sent[2]:led_blue;
+ ui_count(16,7,red,3);ui_count(16,9,green,3);ui_count(16,11,blue,3);if(_cpu==CGB_TYPE)lamp();
+}
+static void view(uint8_t detail,uint8_t row){
  if(last_page!=detail){ui_screen("Cart LED",detail?"Set":"");last_page=detail;}
  if(detail){ui_value(0,"Red",led_red,row==0);ui_value(1,"Green",led_green,row==1);ui_value(2,"Blue",led_blue,row==2);ui_value(3,"Every fr",led_period,row==3);}
- else {ui_hardware(0,0);ui_text(10,7,"Red");ui_count(16,7,red,3);ui_text(10,9,"Green");ui_count(16,9,green,3);ui_text(10,11,"Blue");ui_count(16,11,blue,3);}
- if(!detail && _cpu==CGB_TYPE){palette_color_t colors[4]={RGB(31,30,27),0,RGB(23,9,7),RGB(8,5,4)};
-  colors[1]=led_active?RGB(red>>3,green>>3,blue>>3):RGB(12,11,10);vsync();set_bkg_palette(6,1,colors);VBK_REG=1;fill_bkg_rect(1,6,8,8,6);VBK_REG=0;}
+ else {ui_hardware(0,0);ui_text(10,7,"Red");ui_text(10,9,"Green");ui_text(10,11,"Blue");levels();}
+ if(!detail && _cpu==CGB_TYPE){VBK_REG=1;fill_bkg_rect(1,6,8,8,6);VBK_REG=0;}
  ui_status(led_active?"Command sent":"Output off");
 }
 void led_run(void) BANKED {
@@ -49,7 +57,7 @@ void led_run(void) BANKED {
    }
   }
   if(n&J_A){led_active^=1;phase=0;since=bb_frame();if(led_active)output(phase);else led_send(0,0,0);}
-  if(led_active && led_mode && (uint16_t)(bb_frame()-since)>=led_period){since=bb_frame();output(++phase);view(detail,row);}
+  if(led_active && led_mode && (uint16_t)(bb_frame()-since)>=led_period){since=bb_frame();if(++phase==LED_STEPS)phase=0;output(phase);if(n || detail)view(detail,row);else levels();}
   else if(n)view(detail,row);
  }
 }
