@@ -4,8 +4,8 @@ from pathlib import Path
 from cart import Cart,ROMS
 a=argparse.ArgumentParser();a.add_argument('--rom',type=Path,default=ROMS['mbc5']);args=a.parse_args()
 # Frames between two reads of the pad. The live and count pages never skip one. The timing page's refresh costs one
-# skipped poll every 16 frames and the diagonals page's costs three, as they did before the hints.
-ALLOWED={0:{1},1:{1},2:{1,2},3:{1,4}}
+# skipped poll every 16 frames and the diagonals page's costs two.
+ALLOWED={0:{1},1:{1},2:{1,2},3:{1,3}}
 for cgb in (True,False):
  for page in range(4):
   c=Cart(args.rom,cgb=cgb)

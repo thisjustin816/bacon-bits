@@ -28,6 +28,11 @@ import shutil
 import sys
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'pyboy_pair'
 CACHE = ROOT / 'build' / 'pair-pyboy'
@@ -85,7 +90,11 @@ def _copy_pyboy() -> Path:
 
 def pyboy_module():
     CACHE.mkdir(parents=True, exist_ok=True)
-    path = str(_copy_pyboy())
+    # Suites and their workers start together, and one of them makes the copy.
+    with open(CACHE / 'lock', 'w') as lock:
+        if fcntl:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        path = str(_copy_pyboy())
     if path not in sys.path:
         sys.path.insert(0, path)
     return importlib.import_module(PACKAGE)

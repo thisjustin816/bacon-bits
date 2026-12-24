@@ -21,6 +21,18 @@ void ui_scene(uint8_t scene,uint8_t frame) BANKED {
  prior_scene=scene;prior_frame=frame&3u;
 }
 
+/* Change pose by rewriting only the part of the map that moves. Link redraws
+   between bytes, so it waits only while the display is on those rows or about
+   to be, which would show half of each pose for a frame. */
+void ui_scene_part(uint8_t frame,uint8_t x,uint8_t y,uint8_t w,uint8_t h) BANKED {
+ const uint8_t *size=scene_sizes[prior_scene],*map;
+ uint8_t soon,lines=h*8u+20u;
+ prior_frame=frame&3u;map=scene_maps[prior_scene][prior_frame]+y*size[3]+x;
+ x+=size[1];y+=size[2];soon=y*8u-20u;
+ while((uint8_t)(LY_REG-soon)<lines);
+ for(;h;--h){set_bkg_tiles(x,y++,w,1,map);map+=size[3];}
+}
+
 /* Restore only the old focus perimeter; centered labels stay resident. */
 void ui_scene_border(uint8_t item) BANKED {
  const uint8_t *map=scene_maps[prior_scene][prior_frame];

@@ -37,12 +37,16 @@ def run(cgb):
   c.leave()
   # Link: every detail page, and a minutes:seconds timer at the right edge.
   c.go(1);c.press('a');c.tick(60);c.press('a');c.tick(60);c.press('start');c.tick(130)
-  # A stress profile opens on the shared-ball page, which has no settings rows.
-  for page in range(4):
-   for detail in range(4):
-    if 'ball' not in c.text():rows_separated(c,('link',page,detail))
+  # An empty record shows one sentence instead of rows.
+  sentences=('No failure yet','No packet rejected','None over 75%')
+  for page,views in enumerate((8,4,5)):
+   assert f'{page+1}/3' in c.row(4),('Link page count',page,c.row(4))
+   for detail in range(views):
+    # The first view of page one is the drawing, which has no settings rows.
+    if (page or detail) and not any(s in c.text() for s in sentences):rows_separated(c,('link',page,detail))
     c.press('a')
    c.press('right');c.tick(10)
+  assert '1/3' in c.row(4),('Link pages do not wrap after the third',c.row(4))
   assert re.search(r' \d+:[0-5]\d$',c.row(17)[:19]),('Link timer is not minutes:seconds at the right edge',c.row(17))
   c.press('b');c.tick(10);c.press('start');c.tick(30);c.leave()
   if cgb:

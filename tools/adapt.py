@@ -62,7 +62,6 @@ p=patch(p,'RGB(31,31,27), RGB(21,24,19), RGB(10,14,10), RGB(1,3,2)', 'RGB(31,30,
 p=patch(p,'    font_init(); handle', '    link_exit = 0; running = 0;\n    font_init(); handle')
 p=patch(p,'        if (pressed & J_UP)', '        if ((keys & (J_A|J_B|J_START|J_SELECT)) == (J_A|J_B|J_START|J_SELECT)) {\n            if (bb_exit()) { link_exit = 1; return; }\n            previous = 0; continue;\n        }\n        if (pressed & J_UP)')
 p=patch(p,'font_base = ((pmfont_handle)handle)->first_tile;', 'font_base=128;LCDC_REG|=0x10u;set_bkg_data(128,64,bb_font);')
-p=patch(p,'font_min[2u + c] + font_base', '(c >= 97 && c <= 122 ? c-32 : c)-32+128')
 p=patch(p,'    menu(); shown_running', '    menu(); if (link_exit) goto cleanup; shown_running')
 p=patch(p,'        keys = joypad(); pressed = keys & ~previous; previous = keys;','        if (!running && bb_exit()) goto cleanup;\n        keys = joypad(); pressed = keys & ~previous; previous = keys;')
 p=patch(p,'menu(); previous = J_START;', 'menu(); if (link_exit) goto cleanup; previous = J_START;')
@@ -70,17 +69,34 @@ p=patch(p,'menu(); previous = J_START;', 'menu(); if (link_exit) goto cleanup; p
 # test read buttons through link_keys(), which waits for two frames to agree.
 p=patch(p,'vsync(); keys = joypad(); pressed','vsync(); keys = link_keys(previous); pressed')
 p=patch(p,'        keys = joypad(); pressed','        keys = link_keys(previous); pressed')
+# The linked Game Boys replace the standalone ball page. agreed says how the
+# last check of the shared state went, for the markers on their screens.
+p=patch(p,'uint8_t pending_payload[6]','uint8_t agreed; /* 0 not checked yet, 1 accepted, 2 rejected */\nuint8_t pending_payload[6]')
+p=patch(p,'    if (result == STRESS_ACCEPT) {\n','    if (result == STRESS_ACCEPT) {\n        agreed = 1;\n')
+p=patch(p,'    } else {\n        if (!first_code) {\n            wanted','    } else {\n        agreed = 2;\n        if (!first_code) {\n            wanted')
+p=patch(p,"""    /* A stress test opens on the ball, which shows both consoles still agreeing. */
+    page = profile ? 3u : 0u;""",'    page = agreed = 0;')
+p=patch(p,'"SHARED BALL"','"SHARED STATE"')
+a=p.index('        if (page == 3 && profile && !frozen) {');b=p.index('        if (!running && bb_exit())',a)
+p=p[:a]+p[b:]
+# The return chord stops a running test; the loop's next pass opens the dialog.
+p=patch(p,'pressed = keys & ~previous; previous = keys;\n        if (pressed & (J_LEFT','pressed = keys & ~previous; previous = keys;\n        if (running && (keys & 0xf0u) == 0xf0u) {\n            running = 0; SC_REG = 0; frozen = shown_running = 0; draw(); continue;\n        }\n        link_marks();\n        if (pressed & (J_LEFT')
 pos=p.rfind('\n}')
 p=p[:pos]+'''\ncleanup:
     running = 0; SC_REG = 0; double_cpu = 0; set_cpu_speed();
-    set_interrupts(VBL_IFLAG); remove_SIO(serial_isr); remove_SIO(nowait_int_handler);
+    set_interrupts(VBL_IFLAG); remove_SIO(serial_isr);
     HIDE_SPRITES;
 '''+p[pos:]
 # Render the original engine through the shared instrument UI.
 a=p.index('void draw_header(void)');b=p.index('void set_cpu_speed(void)',a)
 p=p[:a]+'#include "link_ui.inc"\n'+p[b:]
+# The standalone screen's row writer and its buffers have no caller left.
+p=patch(p,'char line[32], digits[11];\nuint8_t tiles[20], attrs[20], font_base, cursor','char digits[11];\nuint8_t cursor')
+a=p.index('void row(uint8_t y');b=p.index('char *number(',a);p=p[:a]+p[b:]
+a=p.index('void blank(void)');b=p.index('/* The first NO SYNC while',a);p=p[:a]+p[b:]
+p=patch(p,'void menu_help(const char **two) { row(13, two[0]); row(14, two[1]); }\n','')
 a=p.index('void draw_menu_row(uint8_t r)');b=p.index('void change_setting',a)
-p=p[:a]+'''static const char *const short_tests[]={"SUSTAIN","SCENE","UNEQUAL","BALL","ALL LOAD"};
+p=p[:a]+'''static const char *const short_tests[]={"SUSTAIN","SCENE","UNEQUAL","STATE","ALL LOAD"};
 static const char *const short_rates[]={"PACED","BURST","FULL","CUSTOM"};
 void draw_menu_row(uint8_t r) {
  if(cursor<ROW_CPU && r<ROW_CPU)ui_field(r,menu_label[r],r==ROW_TEST?short_tests[profile]:r==ROW_RATE?(host?short_rates[rate_mode]:"BY HOST"):menu_value(r),cursor==r);
@@ -98,10 +114,10 @@ p=patch(p,'    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n','    set_interrupts(VBL
 a=p.index('    font_init(); handle',p.index('void link_run'));b=p.index('    SHOW_BKG;',a)
 p=p[:a]+'''    link_exit=0;running=0;link_view=255;ui_init();
     vsync();set_sprite_palette(0,1,colors);
-    set_sprite_data(UI_LINK_BALL,1,ball_tiles);set_sprite_tile(0,UI_LINK_BALL);
+    set_sprite_data(UI_LINK_BALL,1,ball_tiles);set_sprite_data(UI_LINK_RING,1,link_ring);
 '''+p[b:]
 p=patch(p,'        if (pressed & (J_LEFT | J_RIGHT)) {','        link_detail_change(pressed);\n        if (pressed & (J_LEFT | J_RIGHT)) {')
-p=patch(p,'page = (page + ((pressed & J_RIGHT) ? 1u : 3u)) % 4u; draw();','page = (page + ((pressed & J_RIGHT) ? 1u : 3u)) % 4u;link_detail=0;draw();')
+p=patch(p,'page = (page + ((pressed & J_RIGHT) ? 1u : 3u)) % 4u; draw();','page = (page + ((pressed & J_RIGHT) ? 1u : 2u)) % 3u;link_detail=0;draw();')
 (out/'link.c').write_text(c_display_strings(p))
 for name in ['protocol','stress']:
  p=(ROOT/f'vendor/link-sustain/{name}.c').read_text()

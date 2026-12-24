@@ -3,7 +3,18 @@
 #include <string.h>
 uint8_t bb_fast;
 char *ui_decimal(char *out,uint32_t n) {
+ static const uint16_t power[]={10000u,1000u,100u,10u};
  char digits[10];uint8_t count=0;
+ /* Most readings fit in 16 bits, where subtracting powers of ten avoids
+    division, so a live redraw leaves the time to the test. */
+ if(n<=65535UL){
+  uint16_t low=(uint16_t)n;uint8_t i,digit,shown=0;
+  for(i=0;i!=4;++i){
+   for(digit=0;low>=power[i];++digit)low-=power[i];
+   if(digit || shown){*out++=(char)('0'+digit);shown=1;}
+  }
+  *out++=(char)('0'+(uint8_t)low);*out=0;return out;
+ }
  do {digits[count++]=(char)('0'+n%10UL);n/=10UL;}while(n);
  while(count)*out++=digits[--count];*out=0;return out;
 }

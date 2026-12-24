@@ -14,9 +14,67 @@ const char *idle_text(uint8_t rate,uint8_t step);
 const char *masked_text(uint8_t step);
 static void link_body(void) {
  uint8_t y;ui_cover();for(y=UI_TOP;y<=UI_BOTTOM;++y){fill_bkg_rect(0,y,20,1,0);if(running)service();}
- {char count[4]={(char)('1'+page),'/','4',0};ui_frame(UI_BOTTOM,"Link",count);}
+ {char count[4]={(char)('1'+page),'/','3',0};ui_frame(UI_BOTTOM,"Link",count);}
 }
-static void link_begin(void) {link_view=255;link_detail=0;ui_scene(2,0);}
+/* Both Game Boys on page one show the last shared step the two consoles
+   checked and agreed on, so a marker moves only when a step is accepted.
+   Sprite 0 is this console and sprite 1 the other. A ring is a step that is
+   no longer live: the test stopped, the next step is overdue, or, with the
+   other screen empty, no packets come. A cross is a step the check rejected. */
+enum { MARK_NONE, MARK_LIVE, MARK_HELD, MARK_LOST, MARK_CROSS, MARK_HIDDEN };
+/* Longer than a healthy step takes at any rate. The reply budget would not do:
+   a slow setting can run past it on every step with nothing wrong. */
+#define MARK_FRAMES 600u
+static const uint8_t link_ring[16]={0,0,0x18,0x18,0x24,0x24,0x24,0x24,0x18,0x18,0,0,0,0,0,0};
+static uint8_t mark_shown=MARK_HIDDEN;
+static uint8_t mark_overdue;
+static uint16_t mark_step,mark_drawn,mark_since;
+static void link_marks_hide(void) {HIDE_SPRITES;mark_shown=MARK_HIDDEN;}
+static void link_marks(void) {
+ uint8_t kind,x,y,tile,other;uint16_t step,now=frame_now();
+ /* A host waiting for an answer has already moved on to the step it sent. */
+ step=simulation.epoch;if(host && waiting)--step;
+ if(step!=mark_step || !good){mark_step=step;mark_since=now;mark_overdue=0;}
+ else if(running && (uint16_t)(now-mark_since)>MARK_FRAMES)mark_overdue=1;
+ if(page || link_detail || !profile || (frozen && mark_shown!=MARK_HIDDEN))return;
+ kind=!agreed?MARK_NONE:agreed==2u?MARK_CROSS:lost?MARK_LOST:running && !mark_overdue?MARK_LIVE:MARK_HELD;
+ if(kind==mark_shown && step==mark_drawn)return;
+ mark_drawn=step;tile=kind==MARK_CROSS?UI_FAIL:kind==MARK_LIVE?UI_LINK_BALL:UI_LINK_RING;
+ /* Two pixels a step, bouncing inside the 15 by 10 pixel screens. The test's
+    own 2 or 3 pixels a step, scaled to fit, would seldom move the marker. */
+ if(kind==MARK_CROSS){x=32;y=86;}
+ else{x=(uint8_t)(step%10u);if(x>5u)x=10u-x;x=27u+2u*x;y=(uint8_t)(step%6u);if(y>3u)y=6u-y;y=83u+2u*y;}
+ other=kind==MARK_NONE || kind==MARK_LOST?0:x+102u;if(kind==MARK_NONE)x=0;
+ /* A VBlank between the two would show them apart for a frame. */
+ CRITICAL {
+  shadow_OAM[0].y=shadow_OAM[1].y=y;shadow_OAM[0].x=x;shadow_OAM[1].x=other;
+  shadow_OAM[0].tile=shadow_OAM[1].tile=tile;
+ }
+ if(mark_shown==MARK_HIDDEN)SHOW_SPRITES;
+ mark_shown=kind;
+}
+/* The run clock as minutes and seconds. */
+static char *link_time(char *out,uint32_t seconds) {
+ uint32_t minutes=seconds<=65535UL?(uint16_t)seconds/60u:seconds/60u;
+ uint8_t s=(uint8_t)(seconds-minutes*60u);
+ out=ui_decimal(out,minutes);*out++=':';*out++='0'+s/10u;*out++='0'+s%10u;*out=0;return out;
+}
+static void link_when(uint8_t row,const char *label,uint8_t seen,uint32_t seconds) {
+ char s[14];
+ if(seen)link_time(s,seconds);
+ ui_field(row,label,seen?(const char *)s:"None",0);if(running)service();
+}
+/* Timing's list of the last replies over 75% of the budget, newest first. */
+static void link_near(void) {
+ char when[14],frames_text[14],*end;uint8_t i,at=near_next;
+ if(!near_replies){ui_text(2,UI_FIELD,"None over 75%");return;}
+ for(i=0;i!=NEAR_KEPT && i<near_replies;++i){
+  at=(at+NEAR_KEPT-1u)%NEAR_KEPT;
+  link_time(when,near_sec[at]);end=ui_decimal(frames_text,near_frames[at]);*end++=' ';*end++='f';*end++='r';*end=0;
+  ui_field(i,when,frames_text,0);if(running)service();
+ }
+}
+static void link_begin(void) {link_view=255;link_detail=0;mark_step=0xffffu;ui_scene(2,0);}
 static const char *const link_rates[]={"Paced","Burst","Full","Custom"};
 static const char *const link_preset_names[]={"","Soak","Packets only","Full speed","Busy game"};
 static const char *const link_preset_notes[]={"Keep settings","All load / burst","Sustain / paced","Fast wire / 2x CPU","8 lines masked"};
@@ -63,41 +121,48 @@ static void link_snapshot(void) {
   ui_pad(2,UI_FIELD+2u*r,s,17);if(running)service();
  }
 }
+/* Rewriting the status costs as much as a reading, so an unchanged one stays.
+   Every status is a string constant, so its address identifies it. */
+static const char *link_status_shown;
+static void link_status(const char *text) {if(text!=link_status_shown){ui_status(text);link_status_shown=text;}}
 void draw(void) {
- char value[12];uint16_t ov,un;
- if(link_view!=page){link_body();link_view=page;ui_scene_redraw();}
- HIDE_SPRITES;
+ char value[14];uint16_t ov,un;uint8_t fresh=link_view!=page;
+ if(fresh){link_status_shown=0;link_marks_hide();link_body();link_view=page;ui_scene_redraw();}
  if(page==0 && !link_detail){
-  ui_scene(2,good?(uint8_t)good&3u:0);
+  /* The cable's squares move over nine columns of the picture's top two rows. */
+  if(fresh){ui_scene(2,(uint8_t)good);ui_text(1,13,host?"Host":"Peer");ui_text(14,13,host?"Peer":"Host");}
+  else ui_scene_part((uint8_t)good,4,0,9,2);
+  if(running)service();
   ui_count(6,9,good,8);
-  ui_text(1,13,host?"Host":"Peer");ui_text(14,13,host?"Peer":"Host");
-  ui_status(failed()?failures[first_code]:!good?"Waiting for peer":"Packets accepted");
+  link_status(failed()?failures[first_code]:!good?host?"Waiting for peer":"Waiting for host":"Packets accepted");
  }else if(page==0 && link_detail>=4)link_snapshot();
  else if(page==0){
   if(link_detail==1){ui_value(0,"Good",good,0);if(running)service();ui_value(1,"CRC",crc_errors,0);if(running)service();ui_value(2,"Sequence",seq_errors,0);if(running)service();ui_value(3,"Payload",data_errors,0);}
   else if(link_detail==2){CRITICAL{ov=overflow;un=underrun;}ui_value(0,"Gaps",timeouts,0);if(running)service();ui_value(1,"RX full",ov,0);if(running)service();ui_value(2,"TX empty",un,0);if(running)service();ui_value(3,"Fail pkt",first_seq,0);}
-  else {ui_value(0,"Fail sec",first_sec,0);if(running)service();ui_value(1,"Exp CRC",first_expected_crc,0);if(running)service();ui_value(2,"Got CRC",first_received_crc,0);if(running)service();ui_value(3,"Exp seq",first_wanted_seq,0);}
+  else {link_when(0,"Fail at",failed(),first_sec);ui_value(1,"Exp CRC",first_expected_crc,0);if(running)service();ui_value(2,"Got CRC",first_received_crc,0);if(running)service();ui_value(3,"Exp seq",first_wanted_seq,0);}
  }else if(page==1){
   if(!link_detail){ui_value(0,"Updates",updates,0);if(running)service();ui_value(1,"Scenes",barriers,0);if(running)service();ui_value(2,"Desyncs",state_errors,0);if(running)service();ui_value(3,"Late",deadlines,0);}
   else if(link_detail==1){ui_value(0,"Barriers",barrier_errors,0);if(running)service();ui_value(1,"Skipped",epoch_errors,0);if(running)service();ui_value(2,"Old acks",stale_replies,0);if(running)service();ui_value(3,"Step",simulation.epoch,0);}
   else if(link_detail==2){ui_value(0,"Exp hash",first_wanted_hash,0);if(running)service();ui_value(1,"Got hash",first_got_hash,0);if(running)service();ui_value(2,"Exp step",first_wanted_epoch,0);if(running)service();ui_value(3,"Got step",first_got_epoch,0);}
   else {ui_value(0,"Exp cmd",first_kind,0);if(running)service();ui_value(1,"Got cmd",first_got_kind,0);if(running)service();ui_value(2,"Test err",first_test_mismatch,0);if(running)service();ui_field(3,"Scene",scene_pending?"Loading":waiting?"Wait ack":"Ready",0);}
- }else if(page==2){
-  if(!link_detail){ui_value(0,"Reply fr",max_reply,0);if(running)service();ui_value(1,"Gap fr",max_gap,0);if(running)service();ui_value(2,"Recov fr",max_recovery,0);if(running)service();ui_value(3,"Budget",reply_budget(),0);}
-  else {ui_field(0,"CPU",double_cpu?"Double":"Normal",0);if(running)service();if(host)ui_value(1,"Wire b/s",(fast?262144UL:8192UL)<<double_cpu,0);else ui_field(1,"Wire b/s","By host",0);if(running)service();ui_field(2,"Rate",host?link_rates[rate_mode]:"By host",0);if(running)service();ui_value(3,"Dropouts",dropouts,0);}
  }else{
-  if(profile){SHOW_SPRITES;ui_text(2,7,"Shared ball");}else ui_text(2,8,"No shared ball");
+  if(!link_detail){ui_value(0,"Reply fr",max_reply,0);if(running)service();ui_value(1,"Gap fr",max_gap,0);if(running)service();ui_value(2,"Recov fr",max_recovery,0);if(running)service();ui_value(3,"Budget",reply_budget(),0);}
+  else if(link_detail==1){link_when(0,"Reply at",max_reply!=0,max_reply_sec);link_when(1,"Gap at",max_gap!=0,max_gap_sec);link_when(2,"Recov at",max_recovery!=0,max_recovery_sec);link_when(3,"Fail at",failed(),first_sec);}
+  else if(link_detail==2){ui_value(0,"Over 75%",near_replies,0);if(running)service();ui_value(1,"Late",deadlines,0);if(running)service();link_when(2,"Late at",deadlines!=0,first_late_sec);}
+  else if(link_detail==3)link_near();
+  else {ui_field(0,"CPU",double_cpu?"Double":"Normal",0);if(running)service();if(host)ui_value(1,"Wire b/s",(fast?262144UL:8192UL)<<double_cpu,0);else ui_field(1,"Wire b/s","By host",0);if(running)service();ui_field(2,"Rate",host?link_rates[rate_mode]:"By host",0);if(running)service();ui_value(3,"Dropouts",dropouts,0);}
  }
  if(running)service();
- if(!page && link_detail>=4)ui_status(link_snap_status[link_detail-4u]);
- else if(page || link_detail)ui_status(failed()?failures[first_code]:!profile && page==1?"Sustain profile":"Detailed view");
- {char *end=ui_decimal(value,elapsed_seconds/60u);uint8_t x;*end++=':';*end++='0'+(elapsed_seconds%60)/10;*end++='0'+elapsed_seconds%10;*end=0;x=19u-(uint8_t)(end-value);
-  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good?"Wait":elapsed_seconds>=PASS_SECONDS?"Pass":running?(frozen?"Held":"Running"):"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
+ if(!page && link_detail>=4)link_status(link_snap_status[link_detail-4u]);
+ else if(page==2 && link_detail==3)link_status("Last over 75%");
+ else if(page || link_detail)link_status(failed()?failures[first_code]:!profile && page==1?"Sustain profile":"Detailed view");
+ {char *end=link_time(value,elapsed_seconds);uint8_t x=19u-(uint8_t)(end-value);
+  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good?"Wait":profile && mark_overdue?"Stalled":elapsed_seconds>=PASS_SECONDS?"Pass":running?(frozen?"Held":"Running"):"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
  if(running)service();
 }
 static void link_detail_change(uint8_t pressed) {
  if(pressed&(J_A|J_UP|J_DOWN)){
-  uint8_t views=page==0?8u:page==2?2u:4u;
+  uint8_t views=page==0?8u:page==2?5u:4u;
   link_detail=(link_detail+((pressed&J_UP)?views-1u:1u))%views;
   link_view=255;draw();
  }

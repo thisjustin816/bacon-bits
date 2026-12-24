@@ -143,8 +143,10 @@ for variant in ['', 'mbc3']:
    for key in ['down','down','up','up']:t.press(key)
    t.step='platform';t.go(0);t.press('a',120);t.expect('Platform');t.press('select');t.press('right');t.press('a');t.press('select');t.press('b',60);t.leave()
    t.step='link';t.go(1);t.press('a',60);t.expect('Link presets');t.press('a',60);t.expect('Link setup');t.press('down');t.press('right');t.press('start',90)
-   for _ in range(4):t.press('right',30)
-   t.press('a');t.press('a');t.press('select');t.press('select');t.press('b');t.press('start',40);t.leave()
+   for views in (8,4,5):
+    for _ in range(views):t.press('a',30)
+    t.press('right',30)
+   t.press('select');t.press('select');t.press('b');t.press('start',40);t.leave()
    if variant:
     t.step='clock';t.go(2);t.preset(1);t.expect('Clock');t.press('a',200)
     for _ in range(4):t.press('select')

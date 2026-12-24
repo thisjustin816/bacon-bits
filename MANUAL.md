@@ -37,8 +37,8 @@ These register signatures do not guarantee host identity.
 
 ## Link
 
-Five profiles cover sustained packets, scene waits, unequal CPU load, a shared
-ball, and combined stress. Settings select host/peer, profile, pacing, wire
+Five profiles cover sustained packets, scene waits, unequal CPU load, shared
+state, and combined stress. Settings select host/peer, profile, pacing, wire
 clock, CPU speed, and lines masked each frame. Fast wire clock and double CPU
 speed require CGB hardware.
 
@@ -60,21 +60,47 @@ shows By host. Masked runs a number of scanlines with interrupts off each
 frame, from 1 to 64, on whichever end sets it. Masked lines on the peer that
 outlast the time between bytes leave bytes the peer is not ready for, and the
 run fails; the test's own work already spaces bytes a few milliseconds apart,
-so Idle alone rarely does. The timing page's second view shows the wire's bit
+so Idle alone rarely does. The timing page's last view shows the wire's bit
 rate on the host.
 
 Start begins the test. B stops it; Start then returns to settings. Left/Right
-changes between traffic, shared-state, timing, and ball pages. A or Up/Down
+changes between the traffic, shared-state and timing pages. A or Up/Down
 changes the detail page. Select holds or resumes the displayed results while
 the test continues. Link takes a button reading once two frames
 agree, so a return chord whose buttons land a frame apart opens the dialog
-instead of acting on Start alone.
+instead of acting on Start alone. The chord stops a running test first.
 
-The traffic instrument advances with accepted packets. Detailed pages retain
-CRC, sequence, payload, overflow, underrun, timeout, barrier, state, and order
-errors. Sequence counts packets that went missing without being rejected, so a
-packet that failed its CRC counts once, under CRC. Timing includes reply, gap,
-recovery, and deadline readings, and its second page counts dropouts: runs of
+The test opens on the traffic page's drawing of the two consoles, this one on
+the left. The squares on its cable advance with accepted packets. The ball on
+the two drawn screens is the last step of the shared state that both consoles
+checked and agreed on, so it moves once for each accepted step, about every
+second and a half at Burst on the normal CPU. It isn't a clock: two consoles
+show the same step, but one can show it a moment before the other while the
+answer travels. The screens stay empty until a first step is accepted, and
+always under Sustain, which has no shared state.
+
+| Drawn screens | Meaning |
+| --- | --- |
+| A ball on both | The last agreed step, with the test running |
+| A ring on both | The last agreed step, with the test stopped or no new step for ten seconds |
+| A ring on this console only | No packets for two seconds |
+| A cross on both | The last check failed: wrong state, command or step |
+
+A mismatch shows as crosses on the console that finds it. The other one gets no
+further answer, so its ball stops, then turns to a ring after ten seconds.
+
+Detailed pages retain CRC, sequence, payload, overflow, underrun, timeout,
+barrier, state, and order errors. Sequence counts packets that went missing without being rejected, so a
+packet that failed its CRC counts once, under CRC. Timing's first view has
+the longest reply, gap and recovery in frames, and the reply budget. The second
+has the run clock's time, as under the box, when each of those was recorded and
+when the first failure opened. The third counts replies over 75% of the budget
+and late updates, with the time of the first late one. The fourth lists the
+last four replies over 75% of the budget, newest first, as the time each
+arrived and its length. An update counts as late when its budget runs out, so
+its time comes before the reply's. A reply still missing isn't in the list.
+Only the host times replies; on the peer those readings stay at 0 or None. The
+last view shows the CPU speed, wire and rate, and counts dropouts: runs of
 16 or more $FF bytes after the first packet, which is what an end reads when
 the other stops driving the wire. Only the host sees a dropout; the peer sees
 a gap. The reply budget depends only on the rate, and for Custom only on the
@@ -83,7 +109,15 @@ late with no fault on the wire. Compare late updates only between runs with
 the same settings. The first failure keeps its
 expected and received values. No peer is Wait, and a clean run needs ten
 minutes before reporting Pass. Waiting for the other console, however long,
-is not a failure; the first packet ends the wait.
+is not a failure; the first packet ends the wait, starts the run clock at 0:00
+and starts the time of the first reply. Stalled in place of Running or Pass
+means that packets arrive but no step has been accepted for ten seconds.
+
+Read both verdicts before stopping either console. An end can't tell a stopped
+partner from an unplugged cable, so the one left running reports No sync or
+CRC/frame and Fail, also after a Pass. Role or test means that the packets come
+from an end with the same role, or from one that runs Sustain while this one
+runs another test.
 
 The traffic page's last four views keep the state when the first failure
 opened, until the next test starts: SB, SC, IF, IE, KEY1 and LY, read one
