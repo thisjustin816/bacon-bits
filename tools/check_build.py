@@ -77,6 +77,9 @@ assert max(label_slots)<ui['UI_FONT_COUNT'],'Centered-label slots run past the f
 controls=(ROOT/'src/button_data.h').read_text()
 button_bytes=re.search(r'button_tiles\[\]=\{([^}]+)\}',controls)[1].split(',')
 assert len(button_bytes)==37*16, 'Live D-pad tile budget changed'
+faces=len(re.search(r'face_tiles\[\]=\{([^}]+)\}',controls)[1].split(','))//16
+assert ui['UI_ART']+37<=ui['UI_FACES'] and ui['UI_FACES']+faces<=ui['UI_FOCUS'],('Button faces overlap the D-pad or the focus border',faces)
+assert ui['UI_ART']+counts[1]<=ui['UI_STEMS'] and ui['UI_STEMS']+art_tiles('bb_stems')<=ui['UI_FOCUS'],('Port marks overlap the Platform scene or the focus border',counts[1])
 print(f'Mixed-case font and instrument ranges passed; browser uses {ui["UI_PASS"]+probes+max(counts)+8} resident tiles, including focus; live D-pad uses 37 tiles')
 
 # Flicker keeps the UI font resident while both maps alternate.

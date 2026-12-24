@@ -1,26 +1,26 @@
 {
  "audio.gif": {
   "roms": {
-   "mbc5": "5d6164b4cda5067ffb89c434289ef80578d61d403823b386bb6efb6c430b6be5",
-   "mbc3": "b07252ce50895b80dea24a08f3435b86da7b647204056c092820168dde9630b8"
+   "mbc5": "2d0552eb6e73434f5b10aae182ed2a7da7eb3da250b80590ffab7659fb47732c",
+   "mbc3": "941dd2d941a22dbac4d9e2552097401dc28a5242c63ce0b133424d184de4ab07"
   },
-  "built_from": "be67e0d+changes",
+  "built_from": "dabbbfd+changes",
   "emulator": "PyBoy"
  },
  "browser.gif": {
   "roms": {
-   "mbc5": "5d6164b4cda5067ffb89c434289ef80578d61d403823b386bb6efb6c430b6be5",
-   "mbc3": "b07252ce50895b80dea24a08f3435b86da7b647204056c092820168dde9630b8"
+   "mbc5": "2d0552eb6e73434f5b10aae182ed2a7da7eb3da250b80590ffab7659fb47732c",
+   "mbc3": "941dd2d941a22dbac4d9e2552097401dc28a5242c63ce0b133424d184de4ab07"
   },
-  "built_from": "be67e0d+changes",
+  "built_from": "dabbbfd+changes",
   "emulator": "PyBoy"
  },
  "controls.png": {
   "roms": {
-   "mbc5": "5d6164b4cda5067ffb89c434289ef80578d61d403823b386bb6efb6c430b6be5",
-   "mbc3": "b07252ce50895b80dea24a08f3435b86da7b647204056c092820168dde9630b8"
+   "mbc5": "2d0552eb6e73434f5b10aae182ed2a7da7eb3da250b80590ffab7659fb47732c",
+   "mbc3": "941dd2d941a22dbac4d9e2552097401dc28a5242c63ce0b133424d184de4ab07"
   },
-  "built_from": "be67e0d+changes",
+  "built_from": "dabbbfd+changes",
   "emulator": "PyBoy"
  },
  "flicker.png": {
@@ -32,18 +32,18 @@
  },
  "presets.png": {
   "roms": {
-   "mbc5": "5d6164b4cda5067ffb89c434289ef80578d61d403823b386bb6efb6c430b6be5",
-   "mbc3": "b07252ce50895b80dea24a08f3435b86da7b647204056c092820168dde9630b8"
+   "mbc5": "2d0552eb6e73434f5b10aae182ed2a7da7eb3da250b80590ffab7659fb47732c",
+   "mbc3": "941dd2d941a22dbac4d9e2552097401dc28a5242c63ce0b133424d184de4ab07"
   },
-  "built_from": "be67e0d+changes",
+  "built_from": "dabbbfd+changes",
   "emulator": "PyBoy"
  },
  "review.png": {
   "roms": {
-   "mbc5": "5d6164b4cda5067ffb89c434289ef80578d61d403823b386bb6efb6c430b6be5",
-   "mbc3": "b07252ce50895b80dea24a08f3435b86da7b647204056c092820168dde9630b8"
+   "mbc5": "2d0552eb6e73434f5b10aae182ed2a7da7eb3da250b80590ffab7659fb47732c",
+   "mbc3": "941dd2d941a22dbac4d9e2552097401dc28a5242c63ce0b133424d184de4ab07"
   },
-  "built_from": "be67e0d+changes",
+  "built_from": "dabbbfd+changes",
   "emulator": "PyBoy"
  }
 }

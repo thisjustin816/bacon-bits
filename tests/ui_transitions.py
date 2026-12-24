@@ -92,6 +92,12 @@ for variant in ['', 'mbc3']:
         if 39<=x<=56 or 78<=y<=95:
          assert pixel(v,x,y)==im.getpixel((x,y)),(name,held,x,y,'D-pad art or outline overwritten')
       if held==5:p.image().save(OUT/(name+'-dpad.png'))
+     # Each face button fills while held and empties on release. Select is never held alone, which would change the page.
+     faces={'a':(125,59),'b':(93,67),'select':(88,92),'start':(88,108)}
+     for keys in [['a'],['b'],['a','select'],['b','start'],['select','start'],['a','b','select'],[]]:
+      p.hold(keys);p.tick(16);v=p.frame()
+      assert {k:pixel(v,*at) for k,at in faces.items()}=={k:2 if k in keys else 1 for k in faces},(name,keys,'Face button drawing differs from the buttons held')
+      p.hold([]);p.tick(16)
      # Return through the default-Continue dialog, then select Test menu.
      p.hold(['a','b','select','start']);p.tick(90);p.hold([]);p.tick(40)
      p.press('down');p.press('a');p.tick(80)

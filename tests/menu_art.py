@@ -51,7 +51,7 @@ for variant in ['', 'mbc3']:
     for frame in range(64):
      p.tick();v=p.vram()
      for card,(left,top) in enumerate([(4,37),(82,37),(4,85),(82,85)]):
-      points=[(x,y) for y in range(top+3,top+31) for x in range(left+12,left+63)]
+      points=[(x,y) for y in range(top+3,top+31) for x in range(left+6,left+(70 if card&1 else 68))]
       points+=[(x,top+2) for x in range(left+12,left+63) if any(template.getpixel((x,top+2)) for template in templates)]
       raw=bytes(pixel(v,x,y) for x,y in points)
       valid=[f for f,template in enumerate(templates) if raw==bytes(template.getpixel((x,y)) for x,y in points)]
@@ -70,7 +70,7 @@ for variant in ['', 'mbc3']:
      if page==1:
       assert all(pixel(v,136,y)==3 for y in range(42,65)),'Checker crossed the display frame'
      if page==2:
-      assert all(pixel(v,130,y)==3 for y in range(46,60)),'IR rays crossed the receiver outline'
+      assert all(pixel(v,133,y)==3 for y in range(46,60)),'IR rays crossed the receiver outline'
      if frame%16==0:shots.append(p.image.copy())
     # Focus each other card, then restore the first before changing pages.
     for selected in range(1,4 if page<3 else 1):

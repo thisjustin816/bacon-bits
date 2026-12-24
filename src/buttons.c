@@ -27,6 +27,18 @@ static void live_dpad(uint8_t held) {
  if(count){vsync();for(i=0;i<count;++i)set_bkg_tile_xy(updates[i][0],updates[i][1],updates[i][2]);}
  drawn_directions=held&15u;
 }
+static uint8_t drawn_faces;
+/* Redraws only the buttons that changed, so a press costs few VRAM writes. The
+   D-pad's first draw covers this area, so on a fresh page this runs after it. */
+static void live_faces(uint8_t held,uint8_t fresh) {
+ uint8_t changed=held^drawn_faces;
+ if(fresh){set_bkg_data(UI_FACES,sizeof(face_tiles)/16u,face_tiles);ui_text(13,11,"Select");ui_text(13,13,"Start");changed=0xf0;}
+ if(changed&J_A)set_bkg_tiles(15,6,3,3,(held&J_A)?face_a_down:face_a_up);
+ if(changed&J_B)set_bkg_tiles(11,7,3,3,(held&J_B)?face_b_down:face_b_up);
+ if(changed&J_SELECT)set_bkg_tiles(10,11,3,1,(held&J_SELECT)?pill_down:pill_up);
+ if(changed&J_START)set_bkg_tiles(10,13,3,1,(held&J_START)?pill_down:pill_up);
+ drawn_faces=held;
+}
 static uint8_t initialized;
 static const char *const presets[]={"","Button check","Short events","Hold timing","Diagonals"};
 static const char *const hints[]={"Select: next page","Start: zero counts","Hold A+B+Sel+Start"};
@@ -56,11 +68,8 @@ static void dialog_closed(void) {uint8_t i;for(i=0;i<8;++i)button_released[i]=65
 static void show(uint8_t held) {
  uint8_t i,n=0;uint32_t corner_value;char str[20],*end;
  if(button_page==0){
-  static const uint8_t xs[]={15,13,11,11},ys[]={7,9,11,13};
-  static const char *const labels[]={"A","B","Select","Start"};
-  live_dpad(held);
+  i=drawn_directions==255;live_dpad(held);live_faces(held,i);
   for(i=0;i<8;++i)if(held&(1u<<i))++n;
-  for(i=0;i<4;++i){ui_cell(xs[i]-1,ys[i],(held&(16u<<i))?UI_ACTIVE:0);ui_text(xs[i],ys[i],labels[i]);}
   for(i=0;i<4;++i)ui_cell((i&1u)?2:8,(i&2u)?13:7,(held&15u)==diagonal_bits[i]?UI_PASS:UI_EMPTY);
   ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,"Held",5);ui_count(6,UI_DETAIL,n,3);ui_pad(9,UI_DETAIL,"Peak",6);ui_count(15,UI_DETAIL,button_peak,5);
  }else if(button_page==1){for(i=0;i<4;++i)ui_value(i,names[(button_pick+i)&7u],button_presses[(button_pick+i)&7u],i==0);ui_status("Press counts");}
