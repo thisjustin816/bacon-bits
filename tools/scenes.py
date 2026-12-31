@@ -4,9 +4,10 @@ from generated import write_generated
 from PIL import Image,ImageDraw
 ROOT=Path(__file__).resolve().parents[1]
 # Scenes 0 and 5-7 are the four browser pages. The third card differs by
-# release, and where it is Report the last page does without that card.
+# release, and where it is Report the last page does without that card. A large
+# release has one card more.
 SCENES=8
-RELEASES=[('mbc3','#if defined(BB_MBC3)'),('sram128','#elif defined(BB_SRAM128)'),('mbc5','#else')]
+RELEASES=[('mbc3_large','#if defined(BB_MBC3) && defined(BB_LARGE)'),('mbc3','#elif defined(BB_MBC3)'),('sram128','#elif defined(BB_SRAM128)'),('mbc5_large','#elif defined(BB_LARGE)'),('mbc5','#else')]
 PER_RELEASE=(0,7)
 def canvas():
  im=Image.new('P',(160,144),0);return im,ImageDraw.Draw(im)
@@ -75,11 +76,19 @@ def cartridge(d,x,y,phase):
  for i in range(3):d.line((x+6+i*5,y+3,x+9+i*5,y+3),fill=3)
  d.rectangle((x+4,y+6,x+21,y+19),fill=3);d.rectangle((x+5,y+7,x+20,y+18),fill=0)
  for i in range(3):d.rectangle((x+7,y+9+i*3,x+18-i*2,y+10+i*3),fill=2 if i==phase else 3)
+def banks(d,x,y,phase):
+ # Big ROM: a stack of banks, read by an arrow that jumps between far ones.
+ for i in range(6):d.rectangle((x+12,y+i*4,x+37,y+2+i*4),fill=3)
+ at=(0,4,1,5)[phase]*4+y+1
+ d.rectangle((x+14,at,x+35,at),fill=2)
+ for i in range(4):d.line((x+6+i,at-3+i,x+6+i,at+3-i),fill=2)
+ d.line((x,at,x+5,at),fill=2)
 def picture(scene,phase,release='mbc5'):
  im,d=canvas()
  if scene==7:
   panel(d,4,37);tracks(d,4,37,phase)
   if release!='sram128':panel(d,82,37);cartridge(d,82+24,37+5,phase)
+  if release.endswith('large'):panel(d,4,85);banks(d,4+18,85+6,phase)
  elif scene in [0,5,6]:
   for i,(x,y) in enumerate([(4,37),(82,37),(4,85),(82,85)]):
    panel(d,x,y)
@@ -118,7 +127,7 @@ def picture(scene,phase,release='mbc5'):
     d.line((x+22,y+11,x+53,y+11),fill=3,width=2)
     d.rectangle((x+26+phase*8,y+9,x+29+phase*8,y+12),fill=2)
    elif i==2:
-    if release=='mbc3':clock(d,x+25,y+3,phase)
+    if release.startswith('mbc3'):clock(d,x+25,y+3,phase)
     elif release=='sram128':cartridge(d,x+24,y+5,phase)
     else:motor(d,x+18,y+2,phase)
    else:

@@ -7,14 +7,16 @@ write that reaches the cartridge and stand in for clocks PyBoy does not have.
 """
 from pathlib import Path
 import binascii,random,shutil,sys,tempfile
-from cart import CARDS,REPORT as CARD,Cart,ROMS,symbols
+from cart import CARDS,REPORT as CARD,Cart,ROMS,base,symbols
 from two_consoles import pyboy_module,run_frames
 from two_consoles import press as pure_press
 
-BANKS={'mbc5':8,'mbc3':4,'sram128':16}
-KIND={'mbc5':'For MBC5 64K motor','mbc3':'For MBC3 32K clock','sram128':'For MBC5 128K RAM'}
+BANKS={name:{'mbc5':8,'mbc3':4,'sram128':16}[base(name)] for name in ROMS}
+KIND={name:{'mbc5':'For MBC5 64K motor','mbc3':'For MBC3 32K clock','sram128':'For MBC5 128K RAM'}[base(name)] for name in ROMS}
 CODE={1:2,4:3,8:5,16:4}
-SIZE={1:'8 KB',4:'32 KB',8:'64 KB',16:'128 KB'}
+def seen(different,asked):
+ """What the page says when that many banks held different bytes."""
+ return f'All {asked*8}K' if different==asked else f'{different*8} KB+'
 
 def sums(rom):
  """Put the header and bank checksums right after a change to the image."""
@@ -76,41 +78,57 @@ def answers(variant):
  n=BANKS[variant];names='ABCDEFGHIJKLMNOP';data=fill(0x2000,16);empty=b'\xff'*0x2000
  # A cartridge that holds less repeats its banks; one that holds as much or more keeps them apart.
  for held in (1,4,8,16):
-  seen=min(held,n);expect(variant,f'{held} banks held',(SIZE[seen],''.join(names[k%seen] for k in range(n))),data[:held],held=held)
+  apart=min(held,n);expect(variant,f'{held} banks held',(seen(apart,n),''.join(names[k%apart] for k in range(n))),data[:held],held=held)
+ # Banks of their own that hold the same bytes read exactly like one bank that repeats, so neither gets a
+ # size, only the least that was seen.
+ expect(variant,'every bank the same',('8 KB+','A'*n),[data[0]]*n,held=n);expect(variant,'one bank repeating',('8 KB+','A'*n),data[:1],held=1)
+ expect(variant,'alternate banks the same',('16 KB+','AB'*(n//2)),[data[k%2] for k in range(n)],held=n)
+ expect(variant,'two halves the same',(seen(n//2,n),names[:n//2]*2),[data[k%(n//2)] for k in range(n)],held=n)
+ # Nearly empty banks: one byte apart is enough, and one byte alike is not.
+ def nearly(at):bank=bytearray(empty);bank[at]=0x5a;return bytes(bank)
+ expect(variant,'one byte each, all different',(seen(n,n),names[:n]),[nearly(0x100+k*0x1d3) for k in range(n)],held=n)
+ expect(variant,'one byte each, all the same',('8 KB+','A'*n),[nearly(0x100)]*n,held=n)
  # Memory that is empty reads like memory that is not there.
  for value in (0xff,0):expect(variant,f'all {value:02x}',('Unknown','-'*n),[bytes([value])*0x2000]*16,held=max(n,4))
  expect(variant,'only bank 0 in use',('8 KB+','A'+'-'*(n-1)),[data[0]]+[empty]*15,held=n)
  expect(variant,'two banks in use',('16 KB+','AB'+'-'*(n-2)),data[:2]+[empty]*14,held=n)
- # The last bank alone proves every bank bit.
- expect(variant,'only the last bank in use',(SIZE[n],'-'*(n-1)+'A'),[empty]*(n-1)+[data[0]],held=n)
+ # A blank bank may not be there at all, so only the bank in use counts.
+ expect(variant,'only the last bank in use',('8 KB+','-'*(n-1)+'A'),[empty]*(n-1)+[data[0]],held=n)
  # Full memory whose banks hold the same bytes by chance is not told apart by its sums alone.
  swapped=bytearray(data[0]);swapped[0x1100],swapped[0x1101]=swapped[0x1101],swapped[0x1100]
- assert bytes(swapped)!=data[0];expect(variant,'two banks one swap apart',(SIZE[n],names[:n]),[data[0],bytes(swapped)]+data[2:n],held=n)
- late=bytearray(empty);late[0x1fff]=0;expect(variant,'one byte in use',(SIZE[n],'-'*(n-1)+'A'),[empty]*(n-1)+[bytes(late)],held=n)
+ assert bytes(swapped)!=data[0];expect(variant,'two banks one swap apart',(seen(n,n),names[:n]),[data[0],bytes(swapped)]+data[2:n],held=n)
+ late=bytearray(empty);late[0x1fff]=0;expect(variant,'one byte in use',('8 KB+','-'*(n-1)+'A'),[empty]*(n-1)+[bytes(late)],held=n)
 
 def rom_checks(variant):
- c=Report(variant);c.check();assert c.field('ROM')=='8/8 good' and c.field('Past ROM')=='Repeats' and KIND[variant] in c.row(17),c.text();c.done()
+ # A large release fills every bank number its mapper has, and calls its own eight the program.
+ label='ROM' if base(variant)==variant else 'Program'
+ c=Report(variant);c.check();assert c.field(label)=='8/8 good' and c.field('Past ROM')==('Similar' if base(variant)==variant else 'None') and KIND[variant] in c.row(17),c.text();c.done()
  for bank,offset in ((0,0x3f00),(3,0),(7,0x3fff)):
-  c=Report(variant,change=bank*0x4000+offset);c.check();assert c.field('ROM')=='7/8 good' and f'ROM bank {bank} differs' in c.row(17),(bank,c.text());c.done()
+  c=Report(variant,change=bank*0x4000+offset);c.check();assert c.field(label)=='7/8 good' and f'ROM bank {bank} differs' in c.row(17),(bank,c.text());c.done()
+ if base(variant)!=variant:return
  # A file twice the size: the same again, all $FF, and one changed bank.
+ changed=lambda at:lambda rom:rom[:0x4000*5+at]+bytes([rom[0x4000*5+at]^1])+rom[0x4000*5+at+1:]
  other=lambda rom:rom[:0x4000*5]+bytes(0x4000)+rom[0x4000*6:]
- for label,past,want in (('copy',lambda rom:rom,'Repeats'),('blank',lambda rom:b'\xff'*len(rom),'Bank 8'),('one bank',other,'Bank 13')):
-  c=Report(variant,past=past);c.check();assert c.field('ROM')=='8/8 good' and c.field('Past ROM')==want,(label,c.text());c.done()
+ for case,past,want in (('copy',lambda rom:rom,'Similar'),('blank',lambda rom:b'\xff'*len(rom),'Bank 8'),('one bank',other,'Bank 13'),
+   # The sample is 32 bytes, 64 apart, from $0800 of each bank. It finds a change in one of them and misses one beside it.
+   ('sampled byte',changed(0x0fc0),'Bank 13'),('byte beside a sample',changed(0x0fc1),'Similar'),('byte past the sample',changed(0x2000),'Similar')):
+  c=Report(variant,past=past);c.check();assert c.field(label)=='8/8 good' and c.field('Past ROM')==want,(case,c.text());c.done()
 
 def bounced(c,key):
  c.p.button_press(key);c.tick(8);c.p.button_release(key);c.tick(1);c.p.button_press(key);c.tick(8);c.p.button_release(key);c.tick(24)
 def controls(variant):
  """Stop, retry, the No default and the way out."""
+ label='ROM' if base(variant)==variant else 'Program'
  data=fill(0x2000,16);c=Report(variant,data[:BANKS[variant]]);before=c.save()
- c.press('a',after=20);assert c.field('ROM')!='8/8 good';c.press('b');assert c.field('ROM')=='Stopped' and c.field('Past ROM')=='Stopped' and 'Stopped' in c.row(15),c.text()
- c.press('a',after=2);c.until('A: read save RAM');assert c.field('ROM')=='8/8 good'
+ c.press('a',after=20);assert c.field(label)!='8/8 good';c.press('b');assert c.field(label)=='Stopped' and c.field('Past ROM')=='Stopped' and 'Stopped' in c.row(15),c.text()
+ c.press('a',after=2);c.until('A: read save RAM');assert c.field(label)=='8/8 good'
  c.press('a');c.press('a');assert c.field('Save RAM')=='Not read' and 'A: read save RAM' in c.row(15),'No read the save memory'
  c.press('a');c.press('down');c.press('a',after=20);assert 'Reading' in c.row(15);c.press('b');c.tick(10);assert c.field('Save RAM')=='Stopped',c.text()
  assert c.save()==before
  # A bouncing B reads as released for a frame; the press that stops a read must not also leave.
  c.press('a');c.press('down');c.press('a',after=20);bounced(c,'b');assert c.field('Save RAM')=='Stopped',c.text()
  bounced(c,'select');assert '2/3' in c.row(4),c.text();c.press('select');c.press('select')
- c.read();assert c.field('Save RAM')==SIZE[BANKS[variant]]
+ c.read();assert c.field('Save RAM')==seen(BANKS[variant],BANKS[variant])
  c.press('select');c.press('select');assert 'Not readable' in c.row(4) and 'Flash chip size' in c.text() and 'Battery' in c.text()
  c.press('select');assert '1/3' in c.row(4);c.press('b');c.tick(60);assert c.get('selected_test')==CARD[variant] and 'of 4' in c.row(17),c.text()
  assert c.save()==before;c.done()
@@ -149,13 +167,13 @@ def faults(variant,log):
  """Every logged write that a read-only report must not make."""
  bad=[(hex(at),value) for at,value in log if at>=0x6000]
  bad+=[(hex(at),value) for at,value in log if at<0x2000 and value not in (0,0x0a)]
- if variant=='mbc5':bad+=[(hex(at),value) for at,value in log if 0x4000<=at<0x6000 and value&0xf8]
+ if base(variant)=='mbc5':bad+=[(hex(at),value) for at,value in log if 0x4000<=at<0x6000 and value&0xf8]
  return bad
 
 def no_writes(variant):
  data=fill(0x2000,16);t=Traced(variant,data[:BANKS[variant]]);before=t.save();t.log.clear()
  size,clock=t.report();log=t.log[:]
- assert size==SIZE[BANKS[variant]],size
+ assert size==seen(BANKS[variant],BANKS[variant]),size
  assert not faults(variant,log),(variant,faults(variant,log)[:8]);assert t.save()==before,'save memory changed'
  assert not t.cart.rambank_enabled and t.cart.rambank_selected==0,'the save memory gate was left on'
  opened=sum(at<0x2000 and value==0x0a for at,value in log);assert opened>BANKS[variant]*32,opened
@@ -179,7 +197,7 @@ def clocks():
    if 0xa000<=address<0xc000 and t.cart.rambank_enabled and bank>=8:return reading(bank-8,t.pb.frame_count-start)
    return inner(address)
   t.cart.getitem=getitem;t.log.clear();size,clock=t.report()
-  assert size=='32 KB' and not faults('mbc3',t.log),(size,clock);t.pb.stop(save=False);return clock
+  assert size=='All 32K' and not faults('mbc3',t.log),(size,clock);t.pb.stop(save=False);return clock
  held=[41,7,13,200,0]
  cases=(('latched time',lambda k,f:held[k],'Found'),('unlatched time',lambda k,f:(f//60)%60 if k==0 else held[k],'Running'),
   ('no clock',lambda k,f:0xff,'No reply'),('all zero',lambda k,f:0,'Unknown'),('not a time',lambda k,f:0x7f,'No reply'))
@@ -200,5 +218,5 @@ if __name__=='__main__':
  for name in names:
   if name=='clocks':clocks();continue
   answers(name);rom_checks(name);controls(name)
-  print(f'{name}: ROM checks, save sizes from 8 to 128 KB, blank banks, near copies, stop, retry and the No default passed')
+  print(f'{name}: ROM checks, banks that differ, match, repeat or are blank, near copies, stop, retry and the No default passed')
   no_writes(name);unsteady(name)

@@ -1,11 +1,12 @@
 """Cart report on SameBoy's own mappers and clock, on Color and monochrome."""
 from pathlib import Path
 import argparse,ctypes,random
-from cart import REPORT,ROMS,symbols
+from cart import REPORT,ROMS,base,symbols
 from libretro import SameBoy
 a=argparse.ArgumentParser();a.add_argument('--core',type=Path,required=True);args=a.parse_args()
 SIZE={'mbc5':64,'mbc3':32,'sram128':128}
-for variant,rom in ROMS.items():
+for release,rom in ROMS.items():
+ variant=base(release)
  for model in ('Game Boy Color','Game Boy'):
   p=SameBoy(args.core,rom,model=model);syms=symbols(rom)
   def row(y):v=p.vram();return ''.join(chr(t+32) if t<96 else '#' for t in v[0x1800+y*32:0x1814+y*32])
@@ -21,13 +22,13 @@ for variant,rom in ROMS.items():
    p.tick(600)
    for _ in range(REPORT[variant]):p.press('right');p.tick(20)
    assert p.read(syms['_selected_test'])[0]==REPORT[variant]
-   p.press('a');until('A: read save RAM');assert '8/8 good' in row(6) and 'Repeats' in row(8),(row(6),row(8))
+   p.press('a');until('A: read save RAM');assert '8/8 good' in row(6) and ('Similar' if release==variant else 'None') in row(8),(row(6),row(8))
    p.press('a');p.tick(20);p.press('down');p.press('a');until('Nothing written')
-   assert row(10)[11:19].strip()==f'{SIZE[variant]} KB',row(10)
+   assert row(10)[11:19].strip()==f'All {SIZE[variant]}K',row(10)
    clock=row(12)[11:19].strip()
    if variant=='mbc3':assert clock in ('Found','Running','Unknown'),clock
    assert ctypes.string_at(save,count)==data,(variant,model,'save memory changed')
    assert not any(on for _,on in p.transitions),(variant,model,'the motor ran')
-   p.image.save(Path('build')/f'sameboy-report-{variant}-{"cgb" if "Color" in model else "dmg"}.png')
-   print(f'SameBoy {variant} {model}: 8/8 ROM banks, {SIZE[variant]} KB, save memory unchanged, motor off'+(f', clock {clock}' if variant=='mbc3' else ''))
+   p.image.save(Path('build')/f'sameboy-report-{release}-{"cgb" if "Color" in model else "dmg"}.png')
+   print(f'SameBoy {release} {model}: 8/8 ROM banks, {SIZE[variant]} KB, save memory unchanged, motor off'+(f', clock {clock}' if variant=='mbc3' else ''))
   finally:p.close()

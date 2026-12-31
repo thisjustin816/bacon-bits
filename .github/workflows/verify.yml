@@ -36,7 +36,7 @@ jobs:
 
       - uses: ./.github/actions/toolchain
 
-      - name: Build and check both cartridges
+      - name: Build and check every release
         run: make releases PYTHON=python
 
       - name: Check the build matches the committed hashes

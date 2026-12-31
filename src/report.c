@@ -17,6 +17,13 @@
 #define PAST_END 512u
 #define ASKS "For MBC5 64K motor"
 #endif
+/* In a large release these eight banks are the program, and Big ROM reads
+   the rest. */
+#ifdef BB_LARGE
+#define ROM_LABEL "Program"
+#else
+#define ROM_LABEL "ROM"
+#endif
 #define BLANK 0u
 #define UNSTEADY 255u
 enum {NOT_READ,READING,STOPPED,READ};
@@ -71,7 +78,7 @@ static void letters(void) {
 }
 static void past_text(char *s) {
  char *end;
- if(r.past==PAST_END){*s++='R';*s++='e';*s++='p';*s++='e';*s++='a';*s++='t';*s++='s';*s=0;return;}
+ if(r.past==PAST_END){const char *t=PAST_END==BB_ROM_BANKS?"None":"Similar";while(*t)*s++=*t++;*s=0;return;}
  *s++='B';*s++='a';*s++='n';*s++='k';*s++=' ';end=ui_decimal(s,r.past);*end=0;
 }
 static const char *save_text(void) {return r.save==READ?r.size:r.save==STOPPED?"Stopped":r.save==READING?"Reading":"Not read";}
@@ -84,8 +91,8 @@ static void show(uint8_t page) {
  fresh=ui_page(page==2u?"Not readable":"Cart report",page==0?"1/3":page==1?"2/3":"3/3",0xd0u|page);
  if(!page){
   row();
-  if(r.rom==STOPPED)ui_field(0,"ROM","Stopped",0);
-  else {s[0]='0'+r.good;s[1]='/';s[2]='8';s[3]=0;if(r.rom==READ){s[3]=' ';s[4]='g';s[5]='o';s[6]='o';s[7]='d';s[8]=0;}ui_field(0,"ROM",s,0);}
+  if(r.rom==STOPPED)ui_field(0,ROM_LABEL,"Stopped",0);
+  else {s[0]='0'+r.good;s[1]='/';s[2]='8';s[3]=0;if(r.rom==READ){s[3]=' ';s[4]='g';s[5]='o';s[6]='o';s[7]='d';s[8]=0;}ui_field(0,ROM_LABEL,s,0);}
   if(r.rom==READ)past_text(s);
   row();ui_field(1,"Past ROM",r.rom==READ?s:r.rom==STOPPED?"Stopped":"Reading",0);
   row();ui_field(2,"Save RAM",save_text(),0);
@@ -98,7 +105,7 @@ static void show(uint8_t page) {
   else ui_line(UI_DETAIL,ASKS);
  }else if(page==1){
   ui_hardware(BB_RAM_BANKS>8?5:BB_RAM_BANKS>4?4:3,0);letters();
-  ui_text(10,7,"Size");ui_pad(10,9,save_text(),8);ui_text(10,11,"- Blank");
+  ui_text(10,7,"Seen");ui_pad(10,9,save_text(),8);ui_text(10,11,"- Blank");
   ui_line(UI_DETAIL,"Like letters match");
  }else{
   ui_text(2,UI_FIELD,"Flash chip size");ui_text(2,UI_FIELD+2,"Flash cart menu");
@@ -116,7 +123,7 @@ static void read_rom(void) {
   if(crc==burn_reference(bank)){++r.good;vsync();ui_cell(11,UI_FIELD,'0'-32+r.good);}
   else if(r.bad==255u)r.bad=bank;
  }
- for(r.past=8;r.past!=PAST_END && bb_rom_same(r.past);++r.past)if(!(r.past&15u) && stop()){r.rom=STOPPED;return;}
+ for(r.past=BB_ROM_BANKS;r.past!=PAST_END && bb_rom_same(r.past,r.past&(BB_ROM_BANKS-1u));++r.past)if(!(r.past&15u) && stop()){r.rom=STOPPED;return;}
  r.rom=READ;
 }
 /* A sum of each bank tells banks apart, and a second pass tells a bank that
@@ -165,29 +172,17 @@ static uint8_t name_banks(void) {
  }
  return next;
 }
-/* Judge each bank bit on its own. A bit repeats when every pair of banks it
-   separates matches, and picks other memory when a pair differs and the upper
-   bank holds something. Blank banks alone settle nothing: memory that is empty
-   reads the same as memory that is not there. */
-static void judge_size(uint8_t next) {
- uint8_t bit,bank,x,y,differs,holds,same,separate=0,repeats=0,unknown=0;uint16_t kib;char *end=r.size;const char *t=0;
- for(bank=0;bank!=BB_RAM_BANKS;++bank)if(r.letter[bank]==UNSTEADY)t="Unsteady";
- if(!t && next==1u)t="Unknown";
- if(t){while(*t)*end++=*t++;*end=0;return;}
- for(bit=1;bit!=BB_RAM_BANKS;bit<<=1){
-  differs=holds=same=0;
-  for(bank=0;bank!=BB_RAM_BANKS;++bank){
-   if(bank&bit)continue;
-   x=r.letter[bank];y=r.letter[bank|bit];
-   if(x!=y){differs=1;if(y)holds=1;}else if(x)same=1;
-  }
-  if(holds)++separate;else if(same && !differs)++repeats;else ++unknown;
+/* Each bank with different contents is memory of its own, so together they are
+   the least the cartridge holds. Banks that match, or are blank, settle
+   nothing: they may be one bank seen twice, or two that hold the same. */
+static void size_text(uint8_t next) {
+ uint8_t bank;char *end=r.size;const char *t=next==1u?"Unknown":next>BB_RAM_BANKS?"All ":"";
+ for(bank=0;bank!=BB_RAM_BANKS;++bank)if(r.letter[bank]==UNSTEADY){t="Unsteady";next=1;}
+ while(*t)*end++=*t++;
+ if(next!=1u){
+  end=ui_decimal(end,(uint16_t)(next-1u)*8u);
+  if(next>BB_RAM_BANKS)*end++='K';else {*end++=' ';*end++='K';*end++='B';*end++='+';}
  }
- if(unknown && repeats){*end++='M';*end++='a';*end++='x';*end++=' ';separate+=unknown;}
- kib=unknown && !repeats?(uint16_t)(next-1u)*8u:8u<<separate;
- end=ui_decimal(end,kib);
- if(unknown && repeats){*end++='K';}
- else {*end++=' ';*end++='K';*end++='B';if(unknown)*end++='+';}
  *end=0;
 }
 static void read_save(void) {
@@ -203,7 +198,7 @@ static void read_save(void) {
  if(!sum_banks(0) || !sum_banks(1))return;
  next=name_banks();for(k=0;k!=CHUNK;++k)r.bytes[k]=0;
  if(!next)return;
- judge_size(next);
+ size_text(next);
 #ifdef BB_MBC3
  while((uint16_t)(bb_frame()-since)<130u)if(stop())return;
  if(r.clock==2u && rtc_probe()==2u)for(i=0;i!=5u;++i)if(rtc_data[i]!=first[i])r.clock=3;

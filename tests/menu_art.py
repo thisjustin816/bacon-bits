@@ -24,9 +24,9 @@ def check_fill(v,card,model,context):
  strips+=[(x,y) for x in range(left+1,left+73) for y in (top+1,top+2)]
  bare=[(x,y) for x,y in strips if pixel(v,x,y)==0]
  assert not bare,(context,card,'Focus fill left background pixels at',bare[:6])
-RELEASE={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128'}
+RELEASE={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128','mbc3-2m':'mbc3_large','mbc5-8m':'mbc5_large'}
 shots=[]
-for variant in ['', 'mbc3', 'mbc5-sram128']:
+for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
  for model in ['Game Boy Color','Game Boy']:
   p=SameBoy(a.core,a.rom or ROOT/'build'/variant/'bacon-bits.gbc',model=model);events=[]
   def press(key):
@@ -34,7 +34,7 @@ for variant in ['', 'mbc3', 'mbc5-sram128']:
   try:
    p.tick(600);palette={}
    for page,scene in enumerate([0,5,6,7]):
-    cards=4 if page<3 else 1 if RELEASE[variant]=='sram128' else 2
+    cards=4 if page<3 else {'sram128':1,'mbc3_large':3,'mbc5_large':3}.get(RELEASE[variant],2)
     if page:
      for _ in range(4):press('right')
      p.tick(60)

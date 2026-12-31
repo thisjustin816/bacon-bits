@@ -48,9 +48,18 @@ static const palette_color_t breakfast[16] = {
 #define CARD_11 "Printer"
 #define CARD_12 "Slowdown"
 #define CARD_13 "Report"
+/* A large release adds one card. It is built on a release that has all fourteen. */
+#ifdef BB_LARGE
+#define CARD_14 "Big ROM"
+#else
+#define CARD_14 ""
+#endif
 static const char * const labels[] = {CARD_0,CARD_1,CARD_2,CARD_3,CARD_4,CARD_5,CARD_6,CARD_7,CARD_8,CARD_9,CARD_10,CARD_11,CARD_12
 #ifndef BB_SRAM128
 ,CARD_13
+#endif
+#ifdef BB_LARGE
+,CARD_14
 #endif
 };
 #define CARDS ((uint8_t)(sizeof(labels)/sizeof(labels[0])))
@@ -62,7 +71,7 @@ static const uint8_t label_slots[]={1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,26,27,28
 typedef char label_slots_fit[(LABEL_SLOTS(CARD_0)+LABEL_SLOTS(CARD_1)+LABEL_SLOTS(CARD_2)+LABEL_SLOTS(CARD_3)<=sizeof(label_slots)
  && LABEL_SLOTS(CARD_4)+LABEL_SLOTS(CARD_5)+LABEL_SLOTS(CARD_6)+LABEL_SLOTS(CARD_7)<=sizeof(label_slots)
  && LABEL_SLOTS(CARD_8)+LABEL_SLOTS(CARD_9)+LABEL_SLOTS(CARD_10)+LABEL_SLOTS(CARD_11)<=sizeof(label_slots)
- && LABEL_SLOTS(CARD_12)+LABEL_SLOTS(CARD_13)<=sizeof(label_slots))?1:-1];
+ && LABEL_SLOTS(CARD_12)+LABEL_SLOTS(CARD_13)+LABEL_SLOTS(CARD_14)<=sizeof(label_slots))?1:-1];
 void ui_cell(uint8_t x,uint8_t y,uint8_t tile) {set_bkg_tile_xy(x,y,tile);}
 void ui_text(uint8_t x,uint8_t y,const char *s) {while(*s) ui_cell(x++,y,(uint8_t)*s++-32u);}
 /* On Color the header is the logo, drawn from VRAM bank 1; on monochrome
@@ -225,6 +234,9 @@ static void run_test(void) {
  case 10:flicker_run();break;
  case 11:printer_run();break;
  case 12:slowdown_run();break;
+#ifdef BB_LARGE
+ case 14:large_run();break;
+#endif
  default:report_run();
  }
 }

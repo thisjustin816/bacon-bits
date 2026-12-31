@@ -140,22 +140,37 @@ uint16_t bb_rom_page(uint8_t bank,uint8_t page,uint16_t crc) NONBANKED {
  crc=crc_page((const uint8_t *)((uint16_t)(bank?page+0x40u:page)<<8),crc);
  SWITCH_ROM(saved);return crc;
 }
-/* 1 when a bank past the ROM's own eight shows the same sample as the bank it
-   should repeat. Only the answer leaves this function, never the bytes. */
-uint8_t bb_rom_same(uint16_t bank) NONBANKED {
- uint8_t saved=CURRENT_BANK,want[32],i,own=(uint8_t)bank&7u,same=1;const uint8_t *from;
- if(own)SWITCH_ROM(own);
- from=(const uint8_t *)(own?0x4800u:0x0800u);for(i=0;i!=32u;++i){want[i]=*from;from+=64;}
+/* MBC5 keeps the ninth bank bit in a register of its own; on MBC3 that address
+   is the bank register itself. */
+static void map_bank(uint16_t bank) NONBANKED {
 #ifndef BB_MBC3
  *(volatile uint8_t *)0x3000u=bank>>8;
 #endif
  SWITCH_ROM((uint8_t)bank);
- from=(const uint8_t *)0x4800u;for(i=0;i!=32u;++i){if(*from!=want[i])same=0;from+=64;}
-#ifndef BB_MBC3
- *(volatile uint8_t *)0x3000u=0;
-#endif
- SWITCH_ROM(saved);return same;
 }
+/* 1 when a bank shows the same sample as own: 32 bytes, 64 apart, over 2 KiB
+   of the bank. Only the answer leaves this function, never the bytes. */
+uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED {
+ uint8_t saved=CURRENT_BANK,want[32],i,same=1;const uint8_t *from;
+ if(own)SWITCH_ROM(own);
+ from=(const uint8_t *)(own?0x4800u:0x0800u);for(i=0;i!=32u;++i){want[i]=*from;from+=64;}
+ map_bank(bank);
+ from=(const uint8_t *)0x4800u;for(i=0;i!=32u;++i){if(*from!=want[i])same=0;from+=64;}
+ map_bank(saved);return same;
+}
+#ifdef BB_LARGE
+uint16_t bb_large_page(uint16_t bank,uint8_t page,uint16_t crc) NONBANKED {
+ uint8_t saved=CURRENT_BANK;
+ map_bank(bank);crc=crc_page((const uint8_t *)((uint16_t)(page+0x40u)<<8),crc);map_bank(saved);return crc;
+}
+/* The bank number at an offset, or BB_ROM_BANKS when no number is there. It is
+   stored with its complement, so open or stuck data lines never pass for one. */
+uint16_t bb_large_tag(uint16_t bank,uint16_t offset) NONBANKED {
+ uint8_t saved=CURRENT_BANK;uint16_t n,check;
+ map_bank(bank);n=*(const uint16_t *)(0x4000u+offset);check=*(const uint16_t *)(0x4002u+offset);map_bank(saved);
+ return check==(uint16_t)~n && n<BB_ROM_BANKS?n:BB_ROM_BANKS;
+}
+#endif
 void bb_cpu(uint8_t fast) NONBANKED {
  uint8_t mask;
  if(_cpu!=CGB_TYPE){bb_fast=0;return;}

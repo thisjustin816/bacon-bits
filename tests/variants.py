@@ -1,15 +1,16 @@
 """Open every release entry on both CGB and DMG without automatic outputs."""
 from pathlib import Path
 from pyboy import PyBoy
-from cart import CARDS,ROMS
+from cart import CARDS,ROMS,base
 from header import pyboy_header,vram_header
 import re,tempfile,shutil
 ROOT=Path(__file__).resolve().parents[1]
-for variant,rom in ROMS.items():
+for release,rom in ROMS.items():
+ variant=base(release)
  syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',rom.with_suffix('.noi').read_text(),re.M)}
  for cgb in [True,False]:
   with tempfile.TemporaryDirectory() as td:
-   for selected in range(CARDS[variant]):
+   for selected in range(CARDS[release]):
     f=Path(td)/f'{selected}.gbc';shutil.copy(rom,f);p=PyBoy(str(f),window='null',sound_emulated=False,cgb=cgb);p.set_emulation_speed(0)
     def press(k):p.button_press(k);p.tick(8,True);p.button_release(k);p.tick(24,True)
     def get(n):return p.memory[syms['_'+n]]
@@ -32,8 +33,9 @@ for variant,rom in ROMS.items():
      if selected==10:assert not get('flicker_running')
      if selected==11:assert 'PRINTER' in text() and get('prn_state')==0
      if selected==12:assert 'SLOWDOWN' in text() and not get('slow_running') and get('selected_test')==12
+     if selected==14:assert 'BIG ROM' in text() and 'NOT RUN' in text()
      if selected==13:assert 'CART REPORT' in text() and 'NOT READ' in text()
      if selected==9:assert not get('ir_running') and ('NO CGB IR PORT' in text() if not cgb else 'INFRARED' in text())
-     p.screen.image.save(ROOT/'build'/f'variant-{variant}-{cgb}-{selected}.png')
+     p.screen.image.save(ROOT/'build'/f'variant-{release}-{cgb}-{selected}.png')
     finally:p.stop(save=False)
-  print(f'{variant} {"CGB" if cgb else "DMG"}: all {CARDS[variant]} routes use the shared UI; outputs and destructive tests remain stopped')
+  print(f'{release} {"CGB" if cgb else "DMG"}: all {CARDS[release]} routes use the shared UI; outputs and destructive tests remain stopped')

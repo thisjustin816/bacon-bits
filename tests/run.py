@@ -7,6 +7,11 @@ commands={name:[sys.executable,'tests/'+name+'.py'] for name in ['smoke','boot_f
 commands['build_check']=[sys.executable,'tools/check_build.py']
 commands['mbc3_build_check']=[sys.executable,'tools/check_build.py']
 commands['sram128_build_check']=[sys.executable,'tools/check_build.py']
+for release in ('mbc3_2m','mbc5_8m'):
+ commands[release+'_build_check']=[sys.executable,'tools/check_build.py']
+ commands[release+'_report']=[sys.executable,'tests/report.py',release]
+ commands[release]=[sys.executable,'tests/large.py',release]
+ commands[release+'_all_data']=[sys.executable,'tests/large.py',release,'all']
 commands['report']=[sys.executable,'tests/report.py','mbc5']
 commands['mbc3_report']=[sys.executable,'tests/report.py','mbc3']
 commands['report_clocks']=[sys.executable,'tests/report.py','clocks']
@@ -25,8 +30,8 @@ if args.core:
 if args.core:
  # One console tour a release: together they would outrun the time limit.
  commands.pop('screen_tour')
- for release in ('mbc5','mbc3','sram128'):commands[f'screen_tour_{release}']=[sys.executable,'tests/screen_tour.py','--variant',release,'--core',str(args.core)]
-sameboy=[name for name in sameboy if name!='screen_tour']+[f'screen_tour_{release}' for release in ('mbc5','mbc3','sram128')]
+ for release in ('mbc5','mbc3','sram128','mbc3_2m','mbc5_8m'):commands[f'screen_tour_{release}']=[sys.executable,'tests/screen_tour.py','--variant',release,'--core',str(args.core)]
+sameboy=[name for name in sameboy if name!='screen_tour']+[f'screen_tour_{release}' for release in ('mbc5','mbc3','sram128','mbc3_2m','mbc5_8m')]
 slow=['link_combined','upstream','link_pair','link_long','link_stress','link_snapshot','link_times']
 known=set(commands)|set(sameboy)|set(slow)
 unknown=[name for name in args.cases if name not in known]
@@ -43,7 +48,7 @@ if args.shard:
  commands={name:command for position,(name,command) in enumerate(commands.items()) if position%count==index-1};slow=[]
 if args.list:
  print('\n'.join([*commands,*slow]));raise SystemExit(0)
-paths=[('mbc5','build/bacon-bits.gbc'),('mbc3','build/mbc3/bacon-bits.gbc'),('sram128','build/mbc5-sram128/bacon-bits.gbc')]
+paths=[('mbc5','build/bacon-bits.gbc'),('mbc3','build/mbc3/bacon-bits.gbc'),('sram128','build/mbc5-sram128/bacon-bits.gbc'),('mbc3_2m','build/mbc3-2m/bacon-bits.gbc'),('mbc5_8m','build/mbc5-8m/bacon-bits.gbc')]
 identities={name:hashlib.sha256((ROOT/path).read_bytes()).hexdigest() for name,path in paths}
 if args.jobs<1:a.error('--jobs must be positive')
 # Every finished suite is recorded at once, so a run cut short by a restart loses only the suites in
@@ -71,6 +76,7 @@ def run(item):
   resumed.append(name);print(name,'PASS (resumed)',flush=True);return name,0
  if name=='mbc3_build_check':env['BB_BUILD_DIR']='build/mbc3'
  if name=='sram128_build_check':env['BB_BUILD_DIR']='build/mbc5-sram128'
+ if name in ('mbc3_2m_build_check','mbc5_8m_build_check'):env['BB_BUILD_DIR']='build/'+name[:7].replace('_','-')
  log=ROOT/'build'/('verify-'+name+'.log')
  with log.open('w') as out:
   try:code=subprocess.run(command,cwd=ROOT,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=1800 if name in slow else 600).returncode

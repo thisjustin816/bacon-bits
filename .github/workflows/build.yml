@@ -80,7 +80,7 @@ jobs:
           tar -xzf /tmp/gbdk.tar.gz -C /tmp
           python -m pip install Pillow==12.3.0 pyboy==2.8.1 numpy==2.5.3
 
-      - name: Build and check both cartridges
+      - name: Build and check every release
         run: make releases GBDK_HOME=/tmp/gbdk/ PYTHON=python
 
       - name: Check routing, mapper variants, display fonts and screen text
@@ -101,6 +101,8 @@ jobs:
           cp 'Bacon Bit Bench (MBC5).gbc' "dist/Bacon.Bit.Bench.MBC5.$NAME.gbc"
           cp 'Bacon Bit Bench (MBC5 128K SRAM).gbc' "dist/Bacon.Bit.Bench.MBC5.128K.SRAM.$NAME.gbc"
           cp 'Bacon Bit Bench (MBC3).gbc' "dist/Bacon.Bit.Bench.MBC3.$NAME.gbc"
+          cp 'Bacon Bit Bench (MBC5 8 MiB ROM).gbc' "dist/Bacon.Bit.Bench.MBC5.8.MiB.ROM.$NAME.gbc"
+          cp 'Bacon Bit Bench (MBC3 2 MiB ROM).gbc' "dist/Bacon.Bit.Bench.MBC3.2.MiB.ROM.$NAME.gbc"
           cd dist
           sha256sum -- *.gbc > SHA256SUMS
           sha256sum --check SHA256SUMS

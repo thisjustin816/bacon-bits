@@ -63,6 +63,9 @@ def run(cgb):
    press('right');press('a');assert 'CONFIRM' in text();press('a');assert not get('ram_stage'),'NO default started destructive test'
    press('a');press('down');press('a');wait(500,lambda:'SRAM RESULT' in text())
    assert 'PASS' in text() and get('ram_checked',4)==pattern_bytes,(text(),get('ram_checked',4))
+   # Verify in the run that wrote the record proves nothing about the power, however often SRAM is opened.
+   press('b');press('left');press('a');wait(400,lambda:'SRAM RESULT' in text());assert 'NO CYCLE' in text() and 'TURN OFF AND ON' in text() and 'PASS ' not in text(),text()
+   press('b');press('b');press('a');press('down');press('a');press('a');wait(400,lambda:'SRAM RESULT' in text());assert 'NO CYCLE' in text(),text()
    # A real emulator battery file, followed by a fresh machine instance.
    p.stop(save=True);p=PyBoy(str(path),window='null',sound_emulated=True,cgb=cgb);p.set_emulation_speed(0);p.tick(240,True);launch(6)
    press('a');wait(400,lambda:'SRAM RESULT' in text());assert 'PASS' in text(),text()

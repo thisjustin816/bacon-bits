@@ -9,11 +9,12 @@ BUILD=ROOT/os.environ.get('BB_BUILD_DIR','build')
 syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',(BUILD/'bacon-bits.noi').read_text(),re.M)}
 assert syms['_serial_isr']<0x4000,'The serial interrupt must stay callable while the UI switches banks'
 assert syms['_rumble_program']==0x34000,hex(syms['_rumble_program'])
-rom=(BUILD/'bacon-bits.gbc').read_bytes();assert len(rom)==131072
+rom=(BUILD/'bacon-bits.gbc').read_bytes();banks=len(rom)//0x4000;assert len(rom)==banks*0x4000 and banks in (8,128,512) and rom[0x148]=={8:2,128:6,512:8}[banks],(len(rom),rom[0x148])
 assert rom[0x143]==0x80 and (rom[0x147],rom[0x149]) in [(0x1e,5),(0x10,3),(0x1b,4)]
 header=0
 for byte in rom[0x134:0x14d]:header=(header-byte-1)&255
 assert header==rom[0x14d]
+assert (banks==8)==('_large_run' not in syms),'Big ROM belongs to the large releases alone'
 assert (sum(rom[:0x14e])+sum(rom[0x150:]))&65535==int.from_bytes(rom[0x14e:0x150],'big')
 labels=json.loads((BUILD/'rumble-labels.json').read_text())
 # A return-gate call occurs directly after the four-button comparison.
@@ -35,7 +36,7 @@ assert syms['_slowdown_run']>>16==1,'Slowdown moved out of its allocated code ba
 # state must stay inside it.
 shared=syms['_bb_shared']
 assert syms['_slow_sched']+120<=shared+256,'Slowdown run state outgrew the shared buffer'
-print('Mapper header, 128 KiB image, bank bounds, fixed serial interrupt and assembly return gate passed')
+print('Mapper header, '+str(banks*16)+' KiB image, bank bounds, fixed serial interrupt and assembly return gate passed')
 
 assert syms['_burn_expected']==0x74000,hex(syms['_burn_expected'])
 import binascii
@@ -47,6 +48,12 @@ for bank in range(8):
 # Cart report tells one bank from another by this sample, so no two may match.
 samples=[rom[bank*16384+0x800:bank*16384+0x1000:64] for bank in range(8)]
 assert len(set(samples))==8 and all(len(set(sample))>8 for sample in samples),'Cart report cannot tell the ROM banks apart'
+if banks>8:
+ from large import EDGES
+ for bank in range(8,banks):
+  data=rom[bank*0x4000:(bank+1)*0x4000];tag=bank.to_bytes(2,'little')+(bank^0xffff).to_bytes(2,'little')
+  assert all(data[at:at+4]==tag for at in EDGES) and binascii.crc_hqx(data,0xffff)==0,('Test data',bank)
+ print(f'Banks 8 to {banks-1} carry their numbers and checksums')
 print(str({3:32,5:64,4:128}[rom[0x149]])+' KiB SRAM header and independent per-bank CRC manifest passed')
 
 for name,start,size in re.findall(r'^(_DATA|_INITIALIZED)\s+([\dA-F]+)\s+([\dA-F]+)',(BUILD/'bacon-bits.map').read_text(),re.M):
@@ -60,7 +67,7 @@ font=syms['_bb_font'];assert rom[font:font+1536]==font_tiles(), 'The compiled mi
 scene_source=(ROOT/'src/scene_data.h').read_text()
 # Each release has its own table; hold every one of them to the budget.
 per_release=[[int(row.split(',')[0]) for row in re.findall(r'\{([^{}]+)\}',table)] for table in re.findall(r'scene_sizes\[8\]\[5\]=\{(.+)\};',scene_source)]
-assert len(per_release)==3 and all(len(table)==8 for table in per_release),per_release
+assert len(per_release)==5 and all(len(table)==8 for table in per_release),per_release
 counts=[max(column) for column in zip(*per_release)]
 # The tile layout comes from src/bb.h and the code that loads each range, so a
 # moved base or a longer range is judged by its real values.

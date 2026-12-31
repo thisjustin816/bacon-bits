@@ -5,13 +5,13 @@ cartridge. Read [what loading a ROM does to a save](#before-you-load-a-rom)
 first.
 
 A opens a browser card. The third card shows which release is running: Rumble
-on MBC5, Clock on MBC3 or Report on MBC5 128K SRAM. Settings use Up/Down to
-select a field, Left/Right to
-change it, and Select to change pages. Changing a setting rewrites it in place;
-a new screen appears once it is fully drawn. A starts an activity; B stops it or
-returns. Presets configure a test without starting it. Continue preserves
-custom settings. A confirmation starts on No. Outside Link, holding Left or
-Right on a number keeps changing it, slowly and then quickly.
+on MBC5, Clock on MBC3 or Report on MBC5 128K SRAM. The two large ROMs also
+have Big ROM on the last page. Settings use Up/Down to select a field,
+Left/Right to change it, and Select to change pages. Changing a setting
+rewrites it in place; a new screen appears once it is fully drawn. A starts an
+activity; B stops it or returns. Presets configure a test without starting it.
+Continue preserves custom settings. A confirmation starts on No. Outside Link,
+holding Left or Right on a number keeps changing it, slowly and then quickly.
 
 Each test page is a box. Its title and page count sit in the top border, and
 what the test is doing, such as Stopped or Running, sits in the bottom border.
@@ -315,8 +315,7 @@ The 32 KiB bank preset suits the insideGadgets RGB cartridge; its actual FRAM
 capacity is four banks. The MBC5 release can also test eight-bank cartridges.
 In MBC5 128K SRAM the bank check covers all sixteen banks, 128 KiB. A
 cartridge that holds less repeats its banks, so the check fails at bank 0,
-offset 0. The report below names the size, and the check passes again with
-Banks set to what the cartridge has.
+offset 0. The check passes again with Banks set to what the cartridge has.
 
 Write writes once and verifies; Cycle writes and verifies each pass. Patterns
 are zero, ones, 55, AA, walking one/zero, address, and seeded data. Sixteen bytes
@@ -327,11 +326,19 @@ once done, red for the bank in use, and crossed for the first bank that failed.
 
 Bank 0's final 32 bytes are reserved. Sixteen hold the last completed pattern
 configuration; the other sixteen hold RTC recovery. A power-cycle Verify uses
-the checked pattern record. Missing or invalid records report Unknown. Sixteen
-banks cover 131,040 pattern bytes; eight cover 65,504; four cover 32,736. The
-pause falls between passes, not after the last one. Stopping a test reports Stopped, or Unknown
-when it left no complete record, and never Pass. Emulator saved-file
-persistence does not establish physical battery retention.
+the checked pattern record. It can pass only after the ROM has started again
+since the record was written. Until then a good record reads No cycle, with
+Turn off and on in the bottom border, however often SRAM is opened. The ROM sees
+only that it started. A reset, or a flash cartridge that loads the ROM again,
+looks the same to it as a power-off, and so does power that was gone for only a
+moment. For a battery check, switch the console off and leave it off for as
+long as the save should last. A flash cartridge's menu may put the save back
+from its memory card, and Pass then says nothing about the battery either.
+Missing or invalid records report Unknown. Sixteen banks cover 131,040 pattern
+bytes; eight cover 65,504; four cover 32,736. The pause falls between passes,
+not after the last one. Stopping a test reports Stopped, or Unknown when it
+left no complete record, and never Pass. Emulator saved-file persistence does
+not establish physical battery retention.
 
 ## Burn In
 
@@ -367,7 +374,7 @@ at either CPU speed.
 
 ## Cart LED (MBC5)
 
-Both MBC5 releases support the [insideGadgets MBC5 RGB cartridge](https://shop.insidegadgets.com/product/gameboy-2mb-32kb-fram-flash-cart-ultra-low-power/).
+Every MBC5 release supports the [insideGadgets MBC5 RGB cartridge](https://shop.insidegadgets.com/product/gameboy-2mb-32kb-fram-flash-cart-ultra-low-power/).
 Presets cover primary colors, white levels, a color cycle, and pulses.
 A starts or stops output, Select opens settings, and B sends off and returns.
 Each RGB component has 256 settings; the interval is 1-255 software frames.
@@ -570,7 +577,7 @@ cartridge's own menu does this, before the ROM starts, so nothing in a ROM can
 prevent it. Many menus copy the last game's save to the memory card first, but
 some do so only when a setting is on, and may not say when it is off. For a
 game with a battery, the menu then clears the save memory and fills it with
-that game's own save, if it has one. All three releases ask for a battery.
+that game's own save, if it has one. Every release asks for a battery.
 
 So, before loading this or any other ROM:
 
@@ -597,11 +604,11 @@ memory, and a motor or a clock.
 | --- | --- | --- |
 | ROM | 8/8 good | All eight 16 KiB banks match their checksums |
 | | 7/8 good | One bank doesn't match. The line under the box names the first one |
-| Past ROM | Repeats | Every bank number past the ROM's own shows the ROM again, as on a cartridge that gives a game only the space it asks for |
+| Past ROM | Similar | A sample of every bank number past the ROM's own matched the ROM, as on a cartridge that gives a game only the space it asks for |
 | | Bank 8 | Something else shows at that bank number. The check stops there |
-| Save RAM | 64 KB | The size a game can reach. Every bank bit was seen to choose other memory or the same memory |
-| | 8 KB+ | At least this much. The other banks are blank, so they can't be told apart |
-| | Max 32K | At most this much. The banks repeat after it, and some of the others are blank |
+| | None | A large ROM fills every bank number its mapper has |
+| Save RAM | All 64K | Every bank this ROM asks for holds different bytes, so a game can use all of it |
+| | 32 KB+ | That much holds different bytes, so the cartridge has at least that. It may have more |
 | | Unknown | Every bank is blank. Blank save memory looks the same as none |
 | | Unsteady | A bank read differently the second time |
 | Clock (MBC3) | Running | The time changed while the report watched |
@@ -610,6 +617,18 @@ memory, and a motor or a clock.
 | | No reply | The registers don't hold a time |
 | Motor (MBC5) | By feel | No cartridge reports its motor. Feel for it with Rumble |
 
+Past ROM is a sample: 32 bytes from each bank number, 64 bytes apart, all within
+2 KiB of the bank's 16. Something that differs only in the other bytes still
+reads Similar. Neither answer gives the size of the flash chip.
+
+Save RAM counts what was seen to differ, never a size. Reading alone can't tell
+one bank that shows up twice from two banks that hold the same bytes, so banks
+that match count once and blank banks don't count. A full 32 KiB cartridge reads
+32 KB+ in a ROM that asks for 64 KiB, and so does a 64 KiB cartridge whose halves
+match. Banks whose checksums agree are compared byte by byte before they share
+a letter. To find the real size, run SRAM's bank check, which erases save memory.
+Lower Banks until it passes.
+
 Page 2/3 draws a letter for each 8 KiB bank of save memory. Banks with the same
 letter hold the same bytes, a dash is a blank bank, and a question mark is one
 that read differently the second time. A game that asks for 32 KiB may be given
@@ -617,9 +636,7 @@ more than that; this ROM can count only as far as its own size, so choose the
 release that asks for as much as you want to check.
 
 Save memory is often blank right after a flash cartridge loads a ROM, so
-Unknown is a normal answer there. To settle it, run SRAM's bank check, which
-erases save memory, and then open the report again. For the clock, run Clock
-first.
+Unknown is a normal answer there. For the clock, run Clock first.
 
 Page 3/3 lists what a game can't read: the size of the flash chip, the flash
 cartridge's menu, its own registers, and the battery. To check a battery, use
@@ -628,3 +645,50 @@ SRAM's power cycle preset.
 MBC5 128K SRAM reaches banks 8 to 15 with the bit that runs the motor on a
 rumble cartridge. If your cartridge has a motor, use the MBC5 release instead,
 since this one may run the motor while it reads.
+
+## Big ROM
+
+This test is in the two large ROMs: 8 MiB for MBC5 and 2 MiB for MBC3, the most
+each mapper can reach. The other releases use only the first 128 KiB of a
+cartridge, so a fault above that never shows there.
+
+The program fills the first eight banks. Each bank after them holds made-up test
+data that differs from bank to bank, with the bank's own number at its start, at
+its middle and near its end. Big ROM only reads. Loading any ROM can still cost
+a save: see Before you load a ROM.
+
+A starts a read and B stops it. Left or Right chooses the check, and clears the
+last result:
+
+- **Numbers** reads the three numbers in every bank, in order. That takes about
+  three seconds.
+- **All data** also checksums every byte. That takes about one minute for 2 MiB
+  and four for 8 MiB.
+
+Both end with jumps between banks far apart. Each jump changes one address line,
+from the lowest and from the highest bank, 16 times.
+
+| Row | Reading | Meaning |
+| --- | --- | --- |
+| Banks | 504/504 | Banks that read as themselves. The program's eight aren't counted |
+| Jumps | 18/18 | Pairs of banks that read right at every jump |
+| Result | Pass | Every bank and every jump was right |
+| | Fail | At least one was wrong. Select shows the first |
+| | Stopped | The read didn't finish, so it says nothing about the rest |
+
+Page 2/2 keeps the first wrong bank:
+
+| Row | Reading | Meaning |
+| --- | --- | --- |
+| Bank | 128 | The bank that was asked for |
+| Shows | Bank 0 | The bank that answered |
+| | No tag | Neither a bank number nor the program answered, as with blank or damaged memory |
+| | Bad data | The right bank answered, but its bytes don't match their checksum |
+| Line | A21 | The one address line that separates the two banks |
+| | - | No single line explains it |
+
+A bank that shows another one can mean a bad address line, or a cartridge that
+holds less than the ROM. A cartridge that holds 2 MiB and loads the 8 MiB ROM
+shows bank 0 at bank 128. Numbers can pass with a bad byte somewhere else in a
+bank, so use All data before calling a cartridge good. A cartridge may also
+refuse a file larger than it can hold. The ROM can't show that.

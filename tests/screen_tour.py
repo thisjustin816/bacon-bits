@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
-a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);a.add_argument('--rom',type=Path);a.add_argument('--frames',type=Path,help='folder for every recorded frame');a.add_argument('--variant',choices=['mbc5','mbc3','sram128'],help='tour one build only, for example with --rom')
+a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);a.add_argument('--rom',type=Path);a.add_argument('--frames',type=Path,help='folder for every recorded frame');a.add_argument('--variant',choices=['mbc5','mbc3','sram128','mbc3_2m','mbc5_8m'],help='tour one build only, for example with --rom')
 args=a.parse_args()
 # Odd-length browser labels borrow these punctuation slots for half-cell shifts.
 LABEL_SLOTS=set(map(int,re.search(r'label_slots\[\]=\{([^}]+)\}',(ROOT/'src/main.c').read_text())[1].split(',')))
@@ -112,7 +112,7 @@ class Tour:
   self.p.held={self.p.BUTTONS[key]};self.tick(8);self.p.held=set();self.tick(after)
  def chord(self):self.p.held={0,2,3,8};self.tick(80);self.p.held=set();self.tick(40)
  def go(self,test):
-  for _ in range(14):
+  for _ in range(15):
    if self.get('selected_test')==test:return
    step=self.step;self.step=f'browse to {test}';self.press('right');self.step=step
   raise AssertionError((self.name,self.step,'Browser never reached test',test))
@@ -132,10 +132,10 @@ class Tour:
  def close(self):self.p.close()
 
 results={}
-for variant in ['', 'mbc3', 'mbc5-sram128']:
- if args.variant and args.variant!={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128'}[variant]:continue
+for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
+ if args.variant and args.variant!={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128','mbc3-2m':'mbc3_2m','mbc5-8m':'mbc5_8m'}[variant]:continue
  for model in ['Game Boy Color','Game Boy']:
-  clock=variant=='mbc3';motor=not variant;cards=14 if clock or motor else 13;report=13 if clock or motor else 2
+  clock='mbc3' in variant;big=variant in ('mbc3-2m','mbc5-8m');motor=not variant or variant=='mbc5-8m';cards=15 if big else 14 if clock or motor else 13;report=13 if clock or motor else 2
   t=Tour(variant,model);cgb='Color' in model
   try:
    t.tick(600);t.header=t.p.image.crop((0,0,160,24)).tobytes()
@@ -185,6 +185,8 @@ for variant in ['', 'mbc3', 'mbc5-sram128']:
    t.step='printer';t.go(11);t.preset(1);t.expect('Printer');t.press('a',90);t.step='printer init check';t.press('select');t.press('a',90);t.press('b',40)
    t.step='slowdown settings';t.go(12);t.preset(3);t.expect('Slowdown');t.press('select');t.press('select')
    t.step='slowdown run';t.animated=RUN_CELLS;t.history=[];t.press('a',150);t.step='slowdown results';t.press('b',40);t.animated=set();t.history=[];t.press('start',40);t.press('b',40)
+   if big:
+    t.step='big rom';t.go(14);t.press('a',30);t.expect('Big ROM');t.press('a',10);t.until('Pass',700,12);t.press('select');t.press('select');t.press('right');t.press('a',90);t.press('b',40);t.press('b',40)
    t.step='browser after tour';t.tick(120)
    grouped={}
    for step,frame,kind in t.problems:

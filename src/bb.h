@@ -39,6 +39,14 @@ uint8_t bb_joypad(void) NONBANKED;
 #define BB_RAM_BANKS 8
 #define BB_RUMBLE
 #endif
+/* The program fills eight banks. A large release adds banks of test data that
+   tools/large.py writes after the link. */
+#ifndef BB_ROM_BANKS
+#define BB_ROM_BANKS 8
+#endif
+#if BB_ROM_BANKS>8
+#define BB_LARGE
+#endif
 uint8_t bb_exit(void) NONBANKED;
 void platform_run(void) BANKED;
 void link_run(void) BANKED;
@@ -68,7 +76,12 @@ void ui_status(const char *text);
 void ui_corner(const char *text);
 uint8_t ui_confirm(const char *message,const char *note);
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen);
-uint8_t bb_rom_same(uint16_t bank) NONBANKED;
+uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED;
+#ifdef BB_LARGE
+uint16_t bb_large_page(uint16_t bank,uint8_t page,uint16_t crc) NONBANKED;
+uint16_t bb_large_tag(uint16_t bank,uint16_t offset) NONBANKED;
+void large_run(void) BANKED;
+#endif
 uint16_t bb_rom_page(uint8_t bank,uint8_t page,uint16_t crc) NONBANKED;
 uint16_t bb_rom_crc(uint8_t bank,uint16_t offset,uint16_t count,uint16_t crc) NONBANKED;
 void bb_cpu(uint8_t fast) NONBANKED;

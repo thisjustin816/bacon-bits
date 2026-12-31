@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from lettering import GLYPHS,tiles
 from header import pyboy_header,vram_header
 rom_override=Path(sys.argv[1]) if len(sys.argv)>1 else None
-for variant in ['', 'mbc3', 'mbc5-sram128']:
+for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
  rom=rom_override or ROOT/'build'/variant/'bacon-bits.gbc'
  for cgb in [True,False]:
   with tempfile.TemporaryDirectory() as td:
@@ -19,7 +19,7 @@ for variant in ['', 'mbc3', 'mbc5-sram128']:
     p.tick(240,True)
     assert pyboy_header(p,cgb),(variant,cgb,'Header missing over the menu')
     kind=rom.read_bytes()[0x147]
-    pages=[['Platform','Link',{0x10:'Clock',0x1b:'Report'}.get(kind,'Rumble'),'Audio'],['Buttons','Display','SRAM','Burn in'],['Cart LED','Infrared','Flicker','Printer'],['Slowdown']+['Report']*(kind!=0x1b)]
+    pages=[['Platform','Link',{0x10:'Clock',0x1b:'Report'}.get(kind,'Rumble'),'Audio'],['Buttons','Display','SRAM','Burn in'],['Cart LED','Infrared','Flicker','Printer'],['Slowdown']+['Report']*(kind!=0x1b)+['Big ROM']*(rom.stat().st_size>0x20000)]
     for page,labels in enumerate(pages):
      for i,label in enumerate(labels):
       center=120 if i&1 else 40;start=center-len(label)*4;y=120 if i&2 else 72

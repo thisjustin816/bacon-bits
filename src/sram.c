@@ -4,6 +4,9 @@ uint8_t ram_mode,ram_banks=BB_RAM_BANKS,ram_pattern=6,ram_stage,ram_bank,ram_wan
 uint16_t ram_seed=1,ram_address,ram_first_address,ram_generation;
 uint32_t ram_errors,ram_checked;
 static uint8_t record[16],writing,completed,seen,limit,ram_delay;
+/* Set when this run of the ROM wrote the record. Only a start of the ROM clears
+   it, so a Verify after it says nothing about the battery. */
+static uint8_t ram_written;
 static const char *const presets[]={"","Power cycle","Bank check","Bit patterns","Retention"};
 static const char *const notes[]={"Keep settings","Read saved record",
 #ifdef BB_SRAM128
@@ -30,7 +33,7 @@ static uint8_t load(void){uint8_t i,got;bank(0);for(i=0;i<16;++i){got=rd(0xbfe0+
  ram_valid=record[0]=='B' && record[1]=='B' && record[2]==1 && record[3]>=1 && record[3]<=BB_RAM_BANKS && record[4]<8 && record[15]==checksum();
  if(ram_valid){ram_banks=record[3];ram_pattern=record[4];ram_seed=record[5]|((uint16_t)record[6]<<8);ram_generation=record[7]|((uint16_t)record[8]<<8);}return ram_valid;}
 static void commit(void){uint8_t i;bank(0);++ram_generation;record[0]='B';record[1]='B';record[2]=1;record[3]=ram_banks;record[4]=ram_pattern;record[5]=ram_seed;record[6]=ram_seed>>8;record[7]=ram_generation;record[8]=ram_generation>>8;for(i=9;i<15;++i)record[i]=0;record[15]=checksum();
- for(i=1;i<16;++i)*(volatile uint8_t *)(0xbfe0u+i)=record[i];*(volatile uint8_t *)0xbfe0='B';ram_valid=1;}
+ for(i=1;i<16;++i)*(volatile uint8_t *)(0xbfe0u+i)=record[i];*(volatile uint8_t *)0xbfe0='B';ram_valid=ram_written=1;}
 uint8_t sram_begin(uint8_t write) BANKED {*(volatile uint8_t *)0x0000=0x0a;writing=write;completed=0;ram_errors=ram_checked=0;ram_stage=0;ram_bank=0;ram_address=0;
  if(!write && !load()){sram_end();return 0;}
  if(write){bank(0);*(volatile uint8_t *)0xbfe0=0;ram_valid=0;}
@@ -43,7 +46,8 @@ uint8_t sram_step(void) BANKED {uint16_t end,n;uint8_t want,got;
  if(ram_address==end){ram_address=0;if(++ram_bank==ram_banks){ram_bank=0;if(ram_stage==1)ram_stage=2;else {if(writing && !ram_errors)commit();completed=1;sram_end();return 1;}}}return 0;
 }
 void sram_end(void) BANKED {ram_stage=0;bank(0);*(volatile uint8_t *)0x0000=0;}
-static void result(uint8_t page,uint32_t passes){ui_screen("SRAM result",page==0?"1/3":page==1?"2/3":"3/3");if(!page){ui_field(0,"Result",ram_errors?"Fail":!completed?(ram_valid?"Stopped":"Unknown"):"Pass",0);ui_value(1,"Errors",ram_errors,0);ui_value(2,"Bytes",ram_checked,0);ui_value(3,"Passes",passes,0);}else if(page==1){ui_value(0,"Bank",ram_first_bank,0);ui_value(1,"Offset",ram_first_address,0);ui_value(2,"Expected",ram_want,0);ui_value(3,"Read",ram_got,0);}else{ui_value(0,"Record",ram_generation,0);ui_value(1,"Banks",ram_banks,0);ui_field(2,"Pattern",patterns[ram_pattern],0);ui_value(3,"Seed",ram_seed,0);}ui_status(page==1?"First failure":page==2?"Saved config":"Pattern results");}
+static void result(uint8_t page,uint32_t passes){uint8_t same_run=!ram_mode && completed && !ram_errors && ram_written;
+ ui_screen("SRAM result",page==0?"1/3":page==1?"2/3":"3/3");if(!page){ui_field(0,"Result",ram_errors?"Fail":!completed?(ram_valid?"Stopped":"Unknown"):same_run?"No cycle":"Pass",0);ui_value(1,"Errors",ram_errors,0);ui_value(2,"Bytes",ram_checked,0);ui_value(3,"Passes",passes,0);}else if(page==1){ui_value(0,"Bank",ram_first_bank,0);ui_value(1,"Offset",ram_first_address,0);ui_value(2,"Expected",ram_want,0);ui_value(3,"Read",ram_got,0);}else{ui_value(0,"Record",ram_generation,0);ui_value(1,"Banks",ram_banks,0);ui_field(2,"Pattern",patterns[ram_pattern],0);ui_value(3,"Seed",ram_seed,0);}ui_status(page==1?"First failure":page==2?"Saved config":same_run?"Turn off and on":"Pattern results");}
 static void progress(void) {
  uint32_t count;
  ui_hardware(ram_banks>8?5:ram_banks>4?4:3,0);ui_pad(10,7,ram_stage==1?"Write":ram_stage==2?"Verify":"Pause",8);

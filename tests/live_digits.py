@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 import numpy as np
-from cart import Cart,REPORT,ROMS
+from cart import Cart,REPORT,ROMS,base
 a=argparse.ArgumentParser();a.add_argument('--rom',type=Path,help='run Clock and Burn In alone on another build of --variant');a.add_argument('--variant',choices=ROMS,default='mbc3');args=a.parse_args()
 
 def split(old,now,new):
@@ -41,7 +41,7 @@ for variant in ([args.variant] if args.rom else ROMS):
     c.go(REPORT[variant]);c.press('a',after=30);assert 'Cart report' in c.text(),c.text();check(c,620,(*mode,'Report'))
     assert 'good' in c.text(),c.text()
    finally:c.close()
-  if variant=='mbc3':
+  if base(variant)=='mbc3':
    c=Cart(rom,cgb)
    try:c.go(2);c.preset(1);check(c,900,(*mode,'Clock'))
    finally:c.close()
