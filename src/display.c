@@ -25,8 +25,9 @@ static void palettes(uint8_t flip,uint8_t wait) {
 }
 static void prepare(void) {
  uint8_t tile,x,y,px,py,on,kind,width=1u<<width_step();
- /* The full view replaces the settings map, so settings must redraw after it. */
- display_ready=0;++ui_revision;HIDE_SPRITES;HIDE_WIN;SCX_REG=SCY_REG=0;VBK_REG=0;bb_header_dirty=1;
+ /* The full view replaces the settings map, so settings must redraw after it.
+    The LCD is off meanwhile: its tiles, map and palettes change in steps. */
+ DISPLAY_OFF;display_ready=0;++ui_revision;HIDE_SPRITES;HIDE_WIN;SCX_REG=SCY_REG=0;VBK_REG=0;bb_header_dirty=1;
  for(tile=0;tile<16;++tile){for(y=0;y<8;++y){uint8_t bits=0;
   for(x=0;x<8;++x){px=(tile&3u)*8u+x;py=(tile>>2)*8u+y;kind=display_pattern;
    if(kind==0 || kind==6)on=0;
@@ -45,7 +46,7 @@ static void prepare(void) {
   for(x=0;x<32;++x){row_tiles[x]=display_pattern==4?UI_ART+16+(y&1u):UI_ART+(x&3u)+((y&3u)<<2);row_attrs[x]=display_pattern==4?((y>>1)&7u):0;}
   VBK_REG=0;set_bkg_tiles(0,y,32,1,row_tiles);if(_cpu==CGB_TYPE){VBK_REG=1;set_bkg_tiles(0,y,32,1,row_attrs);VBK_REG=0;}
  }
- palettes(0,1);display_ready=1;
+ palettes(0,1);DISPLAY_ON;display_ready=1;
 }
 static void settings(uint8_t page,uint8_t selected) {
  char v[8],*end;ui_page("Display",page?"2/2":"1/2",0x50u|page);
@@ -67,7 +68,8 @@ void display_run(void) BANKED {
      else if(sel==1){if(step<0 && display_interval>1)--display_interval;if(step>0 && display_interval<60)++display_interval;}else if(sel==2)display_invert^=1;}
    }
    if(press&J_A){display_running=1;phase=0;prepare();since=bb_frame();}else if(press)settings(page,sel);
-  }else {if(press&J_B){display_running=display_ready=0;SCX_REG=SCY_REG=0;settings(page,sel);continue;}
+  /* Redrawing the settings turns the LCD on again. */
+  }else {if(press&J_B){display_running=display_ready=0;DISPLAY_OFF;SCX_REG=SCY_REG=0;settings(page,sel);continue;}
    if(press&J_SELECT){display_invert^=1;palettes(phase,1);}
    if(press&(J_LEFT|J_RIGHT)){display_pattern=(display_pattern+((press&J_RIGHT)?1u:6u))%7u;prepare();since=bb_frame();}
    if(display_pattern==5){if(display_axis)SCY_REG+=display_speed;else SCX_REG+=display_speed;}

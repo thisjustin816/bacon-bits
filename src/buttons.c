@@ -113,7 +113,7 @@ void buttons_run(void) BANKED {
   if(button_page==2){if((pressed&J_UP)&&button_threshold<8)++button_threshold;if((pressed&J_DOWN)&&button_threshold>1)--button_threshold;
    if(tap&J_A)button_units^=1;
   }
-  if(button_page && (tap&J_START)){if(ui_confirm("Clear counts?"))clear_counts();dialog_closed();screen();key=0;now=old=bb_frame();}
+  if(button_page && (tap&J_START)){if(ui_confirm("Clear counts?",""))clear_counts();dialog_closed();screen();key=0;now=old=bb_frame();}
   if(button_page==3 && (tap&J_A))button_diagonal_view=(button_diagonal_view+1u)%3u;
   if((key&0xf0u)==0xf0u){if(chord<60)chord+=delta;if(chord>=60){if(bb_exit())return;dialog_closed();screen();key=0;chord=0;now=old=bb_frame();}}else chord=0;
   if(key!=previous || pressed || (button_page>=2 && !(now&15u)))show(key);

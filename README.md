@@ -1,6 +1,6 @@
 # Bacon Bit Bench
 
-A test bench for the Game Boy and Game Boy Color. It has thirteen instruments,
+A test bench for the Game Boy and Game Boy Color. It has fourteen instruments,
 and each one exposes its settings: pulse lengths, frequencies, phase timing,
 memory patterns and loads. Set the exact condition, then watch what the
 hardware does with it. Everything works in color and in monochrome.
@@ -46,13 +46,14 @@ join them on one menu with the same controls.
 | Audio | Four voices, every frequency register or 34 preset steps, all 60 noise clocks, levels, stereo routing, and timed bursts |
 | Buttons | Live state, press counts, hold times, short taps and gaps with a 1 to 8 frame threshold, diagonal corners and opposing directions |
 | Display | Seven full-screen patterns, six colors, widths from 1 to 16 pixels, scrolling, a 32-level ramp, and a 1 to 60 frame flicker |
-| SRAM | 1 to 8 banks, eight patterns with a seed, repeated passes, retention delays and power-cycle checks. Reports the first bad byte |
+| SRAM | 1 to 16 banks, depending on the ROM, eight patterns with a seed, repeated passes, retention delays and power-cycle checks. Reports the first bad byte |
 | Burn In | Duration, load, CPU speed, audio and motor load, and a read-only SRAM watch. Keeps the first failure while it runs on |
 | Cart LED (MBC5) | 256 levels per color on the insideGadgets RGB cartridge, plus color and pulse sequences |
 | Infrared (CGB) | Counts received edges, or sends bursts with cycle-counted on and off widths |
 | Flicker | Alternating layers, shadows, fine detail and color fields beside a static dither, with each phase 1 to 60 frames |
 | Printer | A test sheet of 1 to 9 strips on the Game Boy Printer, with 0 to 250 ms between strips and 1 to 8 ms between bytes, at normal or, on a Color, double speed. Shows how many strips the printer kept and its status byte. Three more pages, the Init checks, show whether the printer refuses data after a print with no Init: right after the print, after 200 ms of quiet and after a 00 byte |
 | Slowdown | Burns 5% to 200% of a frame in each update, steady, in a pulse or in a ramp, at either CPU speed, and counts the lag frames that load costs in two ways, with the longest run and the share. Game side only: it cannot see a slow host |
+| Report | What the cartridge gives a game, by reading alone: each ROM bank's checksum, what shows past the ROM, how much save memory answers and whether its banks repeat, and a clock on MBC3. Names what a game can't read |
 
 ## Controls
 
@@ -63,20 +64,24 @@ selected. [The manual](MANUAL.md) covers every control and limit.
 
 ## Downloads
 
+Loading a ROM onto a flash cartridge can erase the save that is in it. Back up
+your saves first: [the manual](MANUAL.md#before-you-load-a-rom) says how.
+
 The [latest release](https://github.com/thisjustin816/bacon-bits/releases/latest)
-has both ROMs and their hashes. Builds of every push are on the
+has the ROMs and their hashes. Builds of every push are on the
 [Actions page](https://github.com/thisjustin816/bacon-bits/actions/workflows/build.yml),
 where signed-in GitHub users can download them.
 
 | ROM | Cartridge | Third test |
 | --- | --- | --- |
 | Bacon.Bit.Bench.MBC5.vX.Y.Z.gbc | MBC5 with rumble, up to 64 KiB SRAM | Rumble |
+| Bacon.Bit.Bench.MBC5.128K.SRAM.vX.Y.Z.gbc | MBC5 without rumble, up to 128 KiB SRAM | Report |
 | Bacon.Bit.Bench.MBC3.vX.Y.Z.gbc | MBC3 with clock, 32 KiB SRAM | Clock |
 
-Both ROMs are 128 KiB and run on Game Boy, Game Boy Color and Game Boy
-Advance hardware. Both include every other test. Choose the one that matches
-your flash cart's mapper. The third card reads Rumble or Clock. The
-MBC5 ROM also drives the insideGadgets RGB LED cartridge. The MBC3 ROM leaves
+All three ROMs are 128 KiB and run on Game Boy, Game Boy Color and Game Boy
+Advance hardware. Each includes every other test. Choose the one that matches
+your flash cart's mapper and save memory. The third card shows which one is
+running. The MBC5 ROMs also drive the insideGadgets RGB LED cartridge. The MBC3 ROM leaves
 that page off, because the same writes control its clock.
 
 ## What it cannot measure
@@ -131,8 +136,9 @@ pip install Pillow pyboy==2.8.1 numpy
 make releases GBDK_HOME=/path/to/gbdk/ PYTHON=python
 ```
 
-`make` builds the MBC5 ROM into `build/`, and `make mbc3` builds the MBC3 ROM
-into `build/mbc3/`. `make releases` builds both, checks their headers, banks,
+`make` builds the MBC5 ROM into `build/`, `make mbc3` builds the MBC3 ROM
+into `build/mbc3/`, and `make mbc5-sram128` builds the 128 KiB SRAM ROM into
+`build/mbc5-sram128/`. `make releases` builds all three, checks their headers, banks,
 static RAM, tile budgets and screen text widths, copies them to their release
 names and writes their hashes to [SHA256SUMS](SHA256SUMS). The ROMs stay out
 of git. SHA256SUMS is committed with each change to the build.
@@ -147,7 +153,7 @@ A build step wraps them in the shared menu and return dialog.
 GBDK_HOME=/path/to/gbdk/ python tests/run.py --core /path/to/sameboy_libretro.so
 ```
 
-The suites drive both ROMs in PyBoy and SameBoy with scripted input, in color
+The suites drive the ROMs in PyBoy and SameBoy with scripted input, in color
 and monochrome. They also run the original suites of the three diagnostics it
 was built from. Without `--core`, the SameBoy suites are listed as not run.
 Naming suites runs only those, as in `python tests/run.py audio_dacs stack_depth`.
@@ -157,7 +163,7 @@ hardware.
 ## Builds and releases
 
 Every push and pull request that changes more than docs or media runs
-[Build and release](.github/workflows/build.yml). It builds both ROMs with
+[Build and release](.github/workflows/build.yml). It builds the ROMs with
 GBDK 4.5.0, checks them, fails if their hashes differ from the committed
 SHA256SUMS, and uploads the ROMs and their hashes as an artifact named by
 `git describe`.

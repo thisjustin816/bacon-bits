@@ -1,4 +1,4 @@
-"""Check both release builds, copy them to the release names, and record their hashes.
+"""Check every release builds, copy them to the release names, and record their hashes.
 
 The ROMs stay out of git; SHA256SUMS is committed so a tag build can prove it
 reproduces them."""
@@ -6,7 +6,7 @@ from pathlib import Path
 import hashlib,os,shutil,subprocess,sys
 ROOT=Path(__file__).resolve().parents[1]
 lines=[]
-for build,name in [('build','Bacon Bit Bench (MBC5).gbc'),('build/mbc3','Bacon Bit Bench (MBC3).gbc')]:
+for build,name in [('build','Bacon Bit Bench (MBC5).gbc'),('build/mbc3','Bacon Bit Bench (MBC3).gbc'),('build/mbc5-sram128','Bacon Bit Bench (MBC5 128K SRAM).gbc')]:
  env=dict(os.environ,BB_BUILD_DIR=build)
  subprocess.run([sys.executable,'tools/check_build.py'],cwd=ROOT,env=env,check=True)
  source=ROOT/build/'bacon-bits.gbc';shutil.copyfile(source,ROOT/name)

@@ -26,10 +26,14 @@ static const palette_color_t breakfast[16] = {
  RGB(31,24,6),RGB(31,30,27),RGB(23,9,7),RGB(8,5,4)
 };
 #define BRAND_NAME "Bacon Bit Bench"
-#ifdef BB_MBC3
+/* The third card is the one test only that release has; the 128 KiB release
+   has neither a clock nor a motor, so Cart report moves up to it. */
+#if defined(BB_MBC3)
 #define CARD_2 "Clock"
-#else
+#elif defined(BB_RUMBLE)
 #define CARD_2 "Rumble"
+#else
+#define CARD_2 "Report"
 #endif
 #define CARD_0 "Platform"
 #define CARD_1 "Link"
@@ -43,7 +47,12 @@ static const palette_color_t breakfast[16] = {
 #define CARD_10 "Flicker"
 #define CARD_11 "Printer"
 #define CARD_12 "Slowdown"
-static const char * const labels[] = {CARD_0,CARD_1,CARD_2,CARD_3,CARD_4,CARD_5,CARD_6,CARD_7,CARD_8,CARD_9,CARD_10,CARD_11,CARD_12};
+#define CARD_13 "Report"
+static const char * const labels[] = {CARD_0,CARD_1,CARD_2,CARD_3,CARD_4,CARD_5,CARD_6,CARD_7,CARD_8,CARD_9,CARD_10,CARD_11,CARD_12
+#ifndef BB_SRAM128
+,CARD_13
+#endif
+};
 #define CARDS ((uint8_t)(sizeof(labels)/sizeof(labels[0])))
 /* Menu-only punctuation slots hold half-cell shifts for odd-length labels.
    ui_init reloads the complete font before entering any test or dialog. */
@@ -53,7 +62,7 @@ static const uint8_t label_slots[]={1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,26,27,28
 typedef char label_slots_fit[(LABEL_SLOTS(CARD_0)+LABEL_SLOTS(CARD_1)+LABEL_SLOTS(CARD_2)+LABEL_SLOTS(CARD_3)<=sizeof(label_slots)
  && LABEL_SLOTS(CARD_4)+LABEL_SLOTS(CARD_5)+LABEL_SLOTS(CARD_6)+LABEL_SLOTS(CARD_7)<=sizeof(label_slots)
  && LABEL_SLOTS(CARD_8)+LABEL_SLOTS(CARD_9)+LABEL_SLOTS(CARD_10)+LABEL_SLOTS(CARD_11)<=sizeof(label_slots)
- && LABEL_SLOTS(CARD_12)<=sizeof(label_slots))?1:-1];
+ && LABEL_SLOTS(CARD_12)+LABEL_SLOTS(CARD_13)<=sizeof(label_slots))?1:-1];
 void ui_cell(uint8_t x,uint8_t y,uint8_t tile) {set_bkg_tile_xy(x,y,tile);}
 void ui_text(uint8_t x,uint8_t y,const char *s) {while(*s) ui_cell(x++,y,(uint8_t)*s++-32u);}
 /* On Color the header is the logo, drawn from VRAM bank 1; on monochrome
@@ -95,10 +104,10 @@ void ui_init(void) {
  ++ui_revision;
  uint8_t i;
  restore_header();
- HIDE_SPRITES;SHOW_BKG;
+ SHOW_BKG;SCX_REG=SCY_REG=0;VBK_REG=0;LCDC_REG|=0x10u;
+ /* Both take effect in one VBlank, so no sprite leaves its screen early. */
+ ui_cover();HIDE_SPRITES;
  if(!bb_raw_rumble)for(i=0;i!=40;++i)move_sprite(i,0,0);
- SCX_REG=SCY_REG=0;VBK_REG=0;LCDC_REG|=0x10u;
- ui_cover();
  if(_cpu==CGB_TYPE) set_bkg_palette(0,4,breakfast);
  BGP_REG=0xe4;
  /* Reloading unchanged tiles keeps the body blank for frames, so only what
@@ -121,12 +130,7 @@ static void menu_label(uint8_t item,const char *label,uint8_t *borrowed) {
  }
 }
 static void browser(uint8_t fresh) {
- uint8_t i,at,borrowed=0,group=selected_test/4u,scene=group==3?8:group==2?6:group==1?5:
-#ifdef BB_MBC3
- 7;
-#else
- 0;
-#endif
+ uint8_t i,at,borrowed=0,group=selected_test/4u,scene=group?group+4u:0;
  if(fresh)ui_init();
  ui_scene(scene,(uint8_t)(bb_frame()/12u)&3u);
  for(i=0;i<4;++i){
@@ -186,6 +190,7 @@ uint8_t rumble_gate(void) NONBANKED {
 void rumble_draw_gate(void) NONBANKED {
  set_interrupts(VBL_IFLAG);enable_interrupts();rumble_view();disable_interrupts();IE_REG=0;
 }
+#ifdef BB_RUMBLE
 /* The assembly program may load its own tiles, so restore every UI tile around it. */
 static void rumble_run(void) {
  bb_tiles_dirty=UI_TILES_ALL;rumble_ui_reset();bb_raw_rumble=1;
@@ -196,6 +201,33 @@ static void rumble_run(void) {
  set_interrupts(VBL_IFLAG);enable_interrupts();
  SWITCH_ROM(1);
 }
+#endif
+static void run_test(void) {
+ switch(selected_test){
+ case 0:platform_run();break;
+ case 1:link_run();break;
+ case 2:
+#if defined(BB_MBC3)
+  rtc_run();
+#elif defined(BB_RUMBLE)
+  rumble_run();
+#else
+  report_run();
+#endif
+  break;
+ case 3:audio_run();break;
+ case 4:buttons_run();break;
+ case 5:display_run();break;
+ case 6:sram_run();break;
+ case 7:burn_run();break;
+ case 8:led_run();break;
+ case 9:ir_run();break;
+ case 10:flicker_run();break;
+ case 11:printer_run();break;
+ case 12:slowdown_run();break;
+ default:report_run();
+ }
+}
 void main(void) {
  uint8_t keys,previous=0,pressed,phase=255,last_group=0;
  NR52_REG=0;
@@ -203,26 +235,14 @@ void main(void) {
     Without a boot ROM the LCD starts with $9000 tile addressing, so select
     $8000 first or the tiles land where the map never reads them. */
  LCDC_REG|=0x10u;
- if(_cpu==CGB_TYPE){if(LCDC_REG&0x80u)vsync();set_bkg_palette(0,4,breakfast);VBK_REG=1;set_bkg_data(0,BB_LOGO_TILES,bb_logo_tiles);VBK_REG=0;}
- DISPLAY_ON;
+ /* The LCD stays off until the first screen is drawn, so none of it shows
+    half done. ui_init() turns it on. */
+ if(LCDC_REG&0x80u)DISPLAY_OFF;
+ if(_cpu==CGB_TYPE){set_bkg_palette(0,4,breakfast);VBK_REG=1;set_bkg_data(0,BB_LOGO_TILES,bb_logo_tiles);VBK_REG=0;}
  browser(1);
 #ifdef BB_AUTORUN
  selected_test=BB_AUTORUN;
- if(selected_test==0)platform_run();
- else if(selected_test==1)link_run();
- else if(selected_test==2) {
-#ifdef BB_MBC3
- rtc_run();
-#else
- rumble_run();
-#endif
- }
- else if(selected_test==3)audio_run();
-   else if(selected_test==4)buttons_run();
-   else if(selected_test==5)display_run();
-   else if(selected_test==6)sram_run();
-   else if(selected_test==7)burn_run();
-   else if(selected_test==8)led_run();else if(selected_test==9)ir_run();else if(selected_test==10)flicker_run();else if(selected_test==11)printer_run();else slowdown_run();
+ run_test();
  browser(1);
 #endif
  for(;;) {
@@ -236,21 +256,7 @@ void main(void) {
   if(phase!=((uint8_t)(bb_frame()/12u)&3u)){phase=(uint8_t)(bb_frame()/12u)&3u;browser(0);}
   if(pressed&J_A) {
    ui_release();NR52_REG=0;
-   if(selected_test==0)platform_run();
-   else if(selected_test==1)link_run();
-   else if(selected_test==2) {
-#ifdef BB_MBC3
- rtc_run();
-#else
- rumble_run();
-#endif
- }
-   else if(selected_test==3)audio_run();
-   else if(selected_test==4)buttons_run();
-   else if(selected_test==5)display_run();
-   else if(selected_test==6)sram_run();
-   else if(selected_test==7)burn_run();
-   else if(selected_test==8)led_run();else if(selected_test==9)ir_run();else if(selected_test==10)flicker_run();else if(selected_test==11)printer_run();else slowdown_run();
+   run_test();
    NR52_REG=0;browser(1);previous=0;
   }
  }

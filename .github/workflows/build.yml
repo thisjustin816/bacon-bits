@@ -1,6 +1,6 @@
 name: Build and release
 
-# Every push and pull request builds both ROMs and uploads them as an artifact.
+# Every push and pull request builds the ROMs and uploads them as an artifact.
 # A release runs from the Actions page with a new vX.Y.Z on the default branch:
 # the workflow builds it, tags that commit and publishes the release. Pushing a
 # tag, or naming an existing one, rebuilds it and replaces its release files.
@@ -99,6 +99,7 @@ jobs:
         run: |
           mkdir -p dist
           cp 'Bacon Bit Bench (MBC5).gbc' "dist/Bacon.Bit.Bench.MBC5.$NAME.gbc"
+          cp 'Bacon Bit Bench (MBC5 128K SRAM).gbc' "dist/Bacon.Bit.Bench.MBC5.128K.SRAM.$NAME.gbc"
           cp 'Bacon Bit Bench (MBC3).gbc' "dist/Bacon.Bit.Bench.MBC3.$NAME.gbc"
           cd dist
           sha256sum -- *.gbc > SHA256SUMS

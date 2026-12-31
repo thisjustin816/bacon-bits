@@ -7,12 +7,12 @@ below STACK_FLOOR, and this suite requires the measured stack to stay above it.
 """
 import argparse,json,re
 from pathlib import Path
-from cart import Cart,ROMS,ROOT
-a=argparse.ArgumentParser();a.add_argument('--variant',choices=['mbc5','mbc3']);a.add_argument('--rom',type=Path);args=a.parse_args()
+from cart import CARDS,REPORT,Cart,ROMS,ROOT
+a=argparse.ArgumentParser();a.add_argument('--variant',choices=list(ROMS));a.add_argument('--rom',type=Path);args=a.parse_args()
 FLOOR=int(re.search(r'^STACK_FLOOR=(0x[\da-f]+)',(ROOT/'tools/check_build.py').read_text(),re.M)[1],16)
 FILL=0xa5
 results={}
-for variant in ['mbc5','mbc3']:
+for variant in ROMS:
  if args.variant and args.variant!=variant:continue
  for cgb in [True,False]:
   c=Cart(args.rom or ROMS[variant],cgb=cgb)
@@ -22,26 +22,32 @@ for variant in ['mbc5','mbc3']:
    # Leave the live frames above SP alone.
    c.p.memory[heap:sp-32]=[FILL]*(sp-32-heap)
    def opened(title):assert title in c.row(4),(title,c.text())
-   def leave():c.leave();assert c.get('selected_test')<13
+   def leave():c.leave();assert c.get('selected_test')<CARDS[variant]
    c.go(0);c.press('a',after=120);opened('Platform');c.press('select');c.press('right');c.press('a');c.press('b',after=60);leave()
    c.go(1);c.press('a',after=60);c.press('a',after=60);opened('Link');c.press('down');c.press('right');c.press('start',after=90)
    for _ in range(4):c.press('right')
    c.press('a');c.press('select');c.press('b');c.press('start',after=40);leave()
-   c.go(2)
+   c.go(REPORT[variant]);c.press('a',after=30);opened('Cart report')
+   for _ in range(800):
+    if 'A: read' in c.row(15):break
+    c.tick(2)
+   c.tick(8);c.press('a');c.press('down');c.press('a',after=700);assert 'Nothing written' in c.row(15),c.text()
+   c.press('select');c.press('select');c.press('b',after=40)
+   if variant!='sram128':c.go(2)
    if variant=='mbc3':c.preset(1);opened('Clock');c.press('a',after=200);c.press('select');c.press('a',after=40);c.press('b',after=40)
-   else:c.press('a',after=90);opened('Rumble');c.press('start',after=120);c.press('start',after=40);leave()
+   elif variant=='mbc5':c.press('a',after=90);opened('Rumble');c.press('start',after=120);c.press('start',after=40);leave()
    c.go(3);c.preset(4);opened('Audio');c.press('a',after=120);c.press('select');c.press('right');c.press('select');c.press('b',after=40)
    c.go(4);c.preset(1);opened('Buttons');c.hold(['up','right'],30);c.tick(20);leave()
    c.go(5);c.preset(1);opened('Display');c.press('a',after=90);c.press('right',after=90);c.press('b',after=30);c.press('b',after=40)
    c.go(6);c.preset(2);opened('SRAM');c.press('a');c.press('down');c.press('a')
-   for _ in range(500):
+   for _ in range(1000):
     if 'SRAM result' in c.text():break
     c.tick(8)
    assert 'SRAM result' in c.text(),c.text()
    c.press('b');c.press('b',after=40)
    c.go(7);c.preset(4);opened('Burn in');c.press('a',after=600);c.press('b',after=40);c.press('b',after=40)
-   c.go(8);c.press('a',after=30);opened('Cart LED' if variant=='mbc5' else '')
-   if variant=='mbc5':c.press('a',after=30);c.press('a',after=150)
+   c.go(8);c.press('a',after=30);opened('Cart LED' if variant!='mbc3' else '')
+   if variant!='mbc3':c.press('a',after=30);c.press('a',after=150)
    c.press('b',after=40)
    c.go(9);c.press('a',after=30);opened('Infrared')
    if cgb:c.press('down');c.press('a',after=30);c.press('a',after=150)

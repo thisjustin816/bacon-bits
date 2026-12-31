@@ -86,9 +86,9 @@ uint8_t ui_repeat(uint8_t key,uint8_t number) {
  if(polls<84u){++polls;return polls>=24u && polls%6u==0?key:0;}
  return key;
 }
-uint8_t ui_confirm(const char *message) {
+uint8_t ui_confirm(const char *message,const char *note) {
  uint8_t key,old=0,yes=0;
- ui_screen("Confirm","");ui_text((20u-strlen(message))/2u,UI_FIELD,message);ui_text(5,9,"No");ui_text(5,12,"Yes");
+ ui_screen("Confirm","");ui_text((20u-strlen(message))/2u,UI_FIELD,message);ui_text(5,9,"No");ui_text(5,12,"Yes");ui_text(1,UI_DETAIL,note);
  ui_release();
  for(;;){vsync();key=joypad();ui_cell(3,9,yes?0:UI_CURSOR);ui_cell(3,12,yes?UI_CURSOR:0);
   if((key&~old)&(J_UP|J_DOWN))yes^=1u;
@@ -104,6 +104,57 @@ uint16_t bb_rom_crc(uint8_t bank,uint16_t offset,uint16_t count,uint16_t crc) NO
   }++offset;
  }
  SWITCH_ROM(saved);return crc;
+}
+/* Extends a CRC in BC over the 256 bytes from the page in DE, at 120 cycles a
+   byte against more than 1,000 for bb_rom_crc. Burn In keeps the slower one, whose
+   cost sets its load. */
+static uint16_t crc_page(const uint8_t *from,uint16_t crc) NONBANKED __naked {from;crc;__asm
+1$:
+ ld a,(de)
+ xor a,b
+ ld l,a
+ ld h,#0
+ add hl,hl
+ ld a,l
+ add a,#<(_crc_table)
+ ld l,a
+ ld a,h
+ adc a,#>(_crc_table)
+ ld h,a
+ ld a,(hl+)
+ ld h,(hl)
+ ld l,a
+ ld a,c
+ xor a,h
+ ld b,a
+ ld c,l
+ inc e
+ jr nz,1$
+ ret
+__endasm;}
+uint16_t bb_rom_page(uint8_t bank,uint8_t page,uint16_t crc) NONBANKED {
+ uint8_t saved=CURRENT_BANK;
+ /* These two pages hold bytes that the checksums leave out. */
+ if((!bank && page==1u) || (bank==7u && !page))return bb_rom_crc(bank,(uint16_t)page<<8,256,crc);
+ if(bank)SWITCH_ROM(bank);
+ crc=crc_page((const uint8_t *)((uint16_t)(bank?page+0x40u:page)<<8),crc);
+ SWITCH_ROM(saved);return crc;
+}
+/* 1 when a bank past the ROM's own eight shows the same sample as the bank it
+   should repeat. Only the answer leaves this function, never the bytes. */
+uint8_t bb_rom_same(uint16_t bank) NONBANKED {
+ uint8_t saved=CURRENT_BANK,want[32],i,own=(uint8_t)bank&7u,same=1;const uint8_t *from;
+ if(own)SWITCH_ROM(own);
+ from=(const uint8_t *)(own?0x4800u:0x0800u);for(i=0;i!=32u;++i){want[i]=*from;from+=64;}
+#ifndef BB_MBC3
+ *(volatile uint8_t *)0x3000u=bank>>8;
+#endif
+ SWITCH_ROM((uint8_t)bank);
+ from=(const uint8_t *)0x4800u;for(i=0;i!=32u;++i){if(*from!=want[i])same=0;from+=64;}
+#ifndef BB_MBC3
+ *(volatile uint8_t *)0x3000u=0;
+#endif
+ SWITCH_ROM(saved);return same;
 }
 void bb_cpu(uint8_t fast) NONBANKED {
  uint8_t mask;

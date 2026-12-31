@@ -43,7 +43,7 @@ class Player:
   if self.backend=='sameboy':self.p.close()
   else:self.p.stop(save=False)
 results=[]
-for variant in ['', 'mbc3']:
+for variant in ['', 'mbc3', 'mbc5-sram128']:
  for backend in ['pyboy','sameboy']:
   for cgb in [True,False]:
    with tempfile.TemporaryDirectory() as td:
@@ -74,8 +74,8 @@ for variant in ['', 'mbc3']:
       for frame,sample in enumerate(samples):
        for index,(tile,glyph) in enumerate(sample):
         assert tile>=96 or glyph in [blank,old[index][1],new[index][1]],(name,target,frame,index,'Transient label garbage')
-      if target not in (0,12):
-       for _ in range(3):p.press('right')
+      # On to the last card of each page; the fourth holds one or two.
+      for _ in range(0 if not target else 3 if target<12 else variant!='mbc5-sram128'):p.press('right')
      # Back on Platform, advance to Buttons and choose the live preset.
      for _ in range(4):p.press('right')
      labels_on_buttons_page=label_signature(p.frame())

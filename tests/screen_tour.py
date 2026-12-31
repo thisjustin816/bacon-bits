@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
-a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);a.add_argument('--rom',type=Path);a.add_argument('--frames',type=Path,help='folder for every recorded frame');a.add_argument('--variant',choices=['mbc5','mbc3'],help='tour one build only, for example with --rom')
+a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);a.add_argument('--rom',type=Path);a.add_argument('--frames',type=Path,help='folder for every recorded frame');a.add_argument('--variant',choices=['mbc5','mbc3','sram128'],help='tour one build only, for example with --rom')
 args=a.parse_args()
 # Odd-length browser labels borrow these punctuation slots for half-cell shifts.
 LABEL_SLOTS=set(map(int,re.search(r'label_slots\[\]=\{([^}]+)\}',(ROOT/'src/main.c').read_text())[1].split(',')))
@@ -21,9 +21,9 @@ MAX_BLANK=18
 # border in one VBlank and draws the new one over the next two.
 MAX_CHANGE_RUN=3
 # Leaving a full-screen view, the header must be back within this many frames
-# of the press. The B press is read one or two frames after it starts, and
-# Flicker stops its display for up to three more before the header is redrawn.
-HEADER_GRACE=6
+# of the press. The view shows for up to three frames until the press is read,
+# and Flicker then keeps the LCD off for four while the header is redrawn.
+HEADER_GRACE=7
 # While a tone plays, the Audio waveform scrolls through these map rows and
 # columns; the blink check skips only those cells.
 WAVE_ROWS=range(6,12);WAVE_COLUMNS=range(2,18)
@@ -64,7 +64,8 @@ class Tour:
   if self.header and (not self.full_view or (self.header_from is not None and self.frames>self.header_from)):
    if not shown:self.problems.append((self.step,self.frames,'header differs from the browser header'))
   # The cover must never rise over a header left by a full-screen view.
-  if self.header and not shown and self.p.read(0xff40)[0]&0x20 and self.p.read(0xff4a)[0]<=24:self.problems.append((self.step,self.frames,'cover raised over a wrong header'))
+  # A frame in one flat color shows no header: the LCD is off or starting.
+  if len(self.p.image.getcolors(2) or [0,0])>1 and self.header and not shown and self.p.read(0xff40)[0]&0x20 and self.p.read(0xff4a)[0]<=24:self.problems.append((self.step,self.frames,'cover raised over a wrong header'))
   if not self.full_view and self.step!='boot':
    if len(self.p.image.getcolors(65536) or [])<=1:self.problems.append((self.step,self.frames,'blank frame'))
    # Punctuation slots hold browser labels only while the browser is shown.
@@ -111,7 +112,7 @@ class Tour:
   self.p.held={self.p.BUTTONS[key]};self.tick(8);self.p.held=set();self.tick(after)
  def chord(self):self.p.held={0,2,3,8};self.tick(80);self.p.held=set();self.tick(40)
  def go(self,test):
-  for _ in range(13):
+  for _ in range(14):
    if self.get('selected_test')==test:return
    step=self.step;self.step=f'browse to {test}';self.press('right');self.step=step
   raise AssertionError((self.name,self.step,'Browser never reached test',test))
@@ -122,23 +123,24 @@ class Tour:
   self.press('a')
  def expect(self,title):
   assert title in self.text(4),(self.name,self.step,'Tour lost its place',self.text(4))
- def until(self,title,limit):
+ def until(self,title,limit,row=4):
   for _ in range(limit):
-   if title in self.text(4):return
+   if title in self.text(row):return
    self.frame()
-  raise AssertionError((self.name,self.step,'Never reached',title))
+  raise AssertionError((self.name,self.step,'Never reached',title,[self.text(y) for y in range(4,18)]))
  def leave(self):self.step+=' / return chord';self.chord();self.press('down');self.press('a',60)
  def close(self):self.p.close()
 
 results={}
-for variant in ['', 'mbc3']:
- if args.variant and args.variant!=(variant or 'mbc5'):continue
+for variant in ['', 'mbc3', 'mbc5-sram128']:
+ if args.variant and args.variant!={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128'}[variant]:continue
  for model in ['Game Boy Color','Game Boy']:
+  clock=variant=='mbc3';motor=not variant;cards=14 if clock or motor else 13;report=13 if clock or motor else 2
   t=Tour(variant,model);cgb='Color' in model
   try:
    t.tick(600);t.header=t.p.image.crop((0,0,160,24)).tobytes()
    t.step='browser animation';t.tick(120)
-   for test in range(13):t.step=f'browse {test}';t.go(test);t.tick(30)
+   for test in range(cards):t.step=f'browse {test}';t.go(test);t.tick(30)
    t.step='browser up/down'
    for key in ['down','down','up','up']:t.press(key)
    t.step='platform';t.go(0);t.press('a',120);t.expect('Platform');t.press('select');t.press('right');t.press('a');t.press('select');t.press('b',60);t.leave()
@@ -147,25 +149,32 @@ for variant in ['', 'mbc3']:
     for _ in range(views):t.press('a',30)
     t.press('right',30)
    t.press('select');t.press('select');t.press('b');t.press('start',40);t.leave()
-   if variant:
+   if clock:
     t.step='clock';t.go(2);t.preset(1);t.expect('Clock');t.press('a',200)
     for _ in range(4):t.press('select')
     t.press('a',40);t.press('b',40)
-   else:
+   elif motor:
     t.step='rumble';t.go(2);t.press('a',90);t.expect('Rumble')
     for _ in range(4):t.press('b',30)
     t.p.held={t.p.BUTTONS['select']};t.tick(40);t.p.held=set();t.tick(30)
     t.press('start',90);t.press('start',40);t.leave()
+   t.step='report';t.go(report);t.press('a',30);t.expect('Cart report');t.press('b',20);t.press('a',10)
+   t.until('A: read',1500,15)
+   for _ in range(3):t.press('select')
+   t.press('a',30);t.press('b',30);t.press('a',30);t.press('down');t.press('a',30);t.press('b',30);t.press('a',30);t.press('down');t.press('a',10)
+   t.until('Nothing written',1500,15)
+   for _ in range(3):t.press('select')
+   t.press('b',60)
    t.step='audio';t.go(3);t.preset(2);t.expect('Audio');t.animated=WAVE_CELLS;t.history=[];t.press('a',90);t.press('right');t.press('select');t.press('down');t.press('right');t.press('select');t.press('a');t.press('b',40);t.animated=set();t.history=[]
    t.step='buttons';t.go(4);t.preset(1);t.expect('Buttons')
    for _ in range(4):t.press('select')
    t.p.held={t.p.BUTTONS['up'],t.p.BUTTONS['right']};t.tick(30);t.p.held=set();t.tick(20);t.leave()
    t.step='display settings';t.go(5);t.preset(1);t.expect('Display');t.press('select');t.press('select')
    t.step='display full view';t.full_view=True;t.press('a',90);t.press('right',90);t.header_from=t.frames+HEADER_GRACE;t.press('b',10);t.full_view=False;t.header_from=None;t.step='display return';t.tick(60);t.press('b',40)
-   t.step='sram';t.go(6);t.preset(2);t.expect('SRAM');t.press('a');t.press('down');t.press('a',10);t.until('SRAM result',4000);t.tick(40);t.press('select');t.press('select');t.press('b');t.press('b',40)
+   t.step='sram';t.go(6);t.preset(2);t.expect('SRAM');t.press('a');t.press('down');t.press('a',10);t.until('SRAM result',8000);t.tick(40);t.press('select');t.press('select');t.press('b');t.press('b',40)
    t.step='burn in';t.go(7);t.preset(1);t.expect('Burn in');t.press('select');t.press('select');t.press('a',300);t.press('select');t.press('select');t.press('b',40);t.press('select');t.press('b',40)
    t.step='cart led';t.go(8);t.press('a',30);t.expect('Cart LED')
-   if not variant:t.press('a',30);t.press('a',150);t.press('select');t.press('select')
+   if not clock:t.press('a',30);t.press('a',150);t.press('select');t.press('select')
    t.press('b',40)
    t.step='infrared';t.go(9);t.press('a',30);t.expect('Infrared')
    if cgb:t.press('down');t.press('a',30);t.press('a',150);t.press('left');t.press('select');t.press('select')
@@ -183,7 +192,7 @@ for variant in ['', 'mbc3']:
    results[t.name]={'longest_change':t.change_runs,'longest_blank':t.blank_runs,'frames':t.frames,'problem_count':len(t.problems),'problems':{k:{'count':len(v),'frames':v[:6]} for k,v in grouped.items()},'examples':t.problems[:12]}
    print(t.name,t.frames,'frames,',len(t.problems),'problems',flush=True)
   finally:t.close()
-(ROOT/'build/screen-tour.json').write_text(json.dumps(results,indent=1)+'\n')
+(ROOT/'build'/f'screen-tour-{args.variant or "all"}.json').write_text(json.dumps(results,indent=1)+'\n')
 bad={k:v['problems'] for k,v in results.items() if v['problem_count']}
 assert not bad,json.dumps(bad,indent=1)
 print('Every screen, transition and live redraw held its glyphs and header without blinks or blank frames')

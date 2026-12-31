@@ -61,19 +61,21 @@ static void summary(void) {
     sprite drawn with the cell tiles and the body palette. */
  if(_cpu==CGB_TYPE)set_sprite_palette(0,1,cell_palette);else OBP0_REG=0xe4;
  set_sprite_tile(0,pd_cgb?((pd_mask&(1u<<12))?UI_FAIL:UI_PASS):UI_EMPTY);set_sprite_prop(0,0);
- move_sprite(0,84,72);SHOW_SPRITES;
+ move_sprite(0,84,72);
  ui_text(1,10,pd_hardware);
  ui_status(pd_cgb?display_name():"No CGB probes");
  if(pd_cgb){ui_number(failed<10?14:13,10,failed);ui_text(15,10,"/13");ui_text(1,UI_DETAIL,pd_likely?"Emu likely":"Emu no tells");}
+ /* The port arrives with the diagram it belongs to. */
+ vsync();ui_reveal();SHOW_SPRITES;
 }
 void pd_summary(void) BANKED {
  uint8_t key,old=0,n,candidate=0;
  summary();ui_release();
- for(;;){vsync();if(bb_exit()){move_sprite(0,0,0);return;}key=bb_keys;
+ for(;;){vsync();if(bb_exit())return;key=bb_keys;
   if(!key){old=candidate=0;continue;}
   if(key!=candidate){candidate=key;continue;}
   n=key&~old;old=key;
-  if(key==J_B && n){move_sprite(0,0,0);return;}
+  if(key==J_B && n)return;
   if(n && (key==J_A || key==J_SELECT)){pd_show();summary();old=0;}
  }
 }

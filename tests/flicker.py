@@ -50,7 +50,9 @@ for variant in ['', 'mbc3']:
    def stop():press('b');assert not get('flicker_ready') and not get('flicker_running');assert vram_header(p.vram(),cgb) if args.core else pyboy_header(p,cgb)
    dma=[]
    if not args.core:
-    def dma_hook(_):dma.append((p.memory[0xff44],p.memory[0xff41]&3))
+    # With the LCD off, as while a view is prepared, OAM is free at any time.
+    def dma_hook(_):
+     if p.memory[0xff40]&0x80:dma.append((p.memory[0xff44],p.memory[0xff41]&3))
     p.hook_register(0,syms['_refresh_OAM'],dma_hook,None)
    try:
     tick(600)

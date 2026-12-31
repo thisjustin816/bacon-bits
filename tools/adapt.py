@@ -104,6 +104,8 @@ void draw_menu_row(uint8_t r) {
 }
 '''+p[b:]
 p=patch(p,'    clear_screen();\n    row(0, "LINK SUSTAIN v1.2");\n    draw_box(2, 11);','    link_cpu_page=0;ui_screen("LINK SETUP","1/2");')
+# Reading the pad uncovers the screen, so the rows are drawn first. A held Start counts as already seen.
+p=patch(p,'    while (joypad() & J_START) vsync();\n','    previous=J_START;\n')
 # Rows rewrite in place; only a change between the two settings pages redraws the screen.
 p=patch(p,'            for (r = 0;', '            if ((cursor>=ROW_CPU)!=link_cpu_page) {link_cpu_page=cursor>=ROW_CPU;ui_screen("LINK SETUP",link_cpu_page?"2/2":"1/2");}\n            for (r = 0;')
 a=p.index('            switch (cursor) {',p.index('void menu(void)'));b=p.index('        }\n        phase',a)

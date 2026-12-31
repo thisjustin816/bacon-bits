@@ -3,7 +3,11 @@ from pathlib import Path
 import re,shutil,tempfile
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
-ROMS={'mbc5':ROOT/'build/bacon-bits.gbc','mbc3':ROOT/'build/mbc3/bacon-bits.gbc'}
+ROMS={'mbc5':ROOT/'build/bacon-bits.gbc','mbc3':ROOT/'build/mbc3/bacon-bits.gbc','sram128':ROOT/'build/mbc5-sram128/bacon-bits.gbc'}
+
+# Every release's cards in browser order; the 128 KB one has no motor or clock, so Report takes that card.
+CARDS={'mbc5':14,'mbc3':14,'sram128':13}
+REPORT={'mbc5':13,'mbc3':13,'sram128':2}
 
 def symbols(rom):
  return {n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',Path(rom).with_suffix('.noi').read_text(),re.M)}
@@ -26,7 +30,7 @@ class Cart:
  def row(self,y):return ''.join(chr(t+32) if t<96 else '#' for t in self.p.memory[0,0x9800+y*32:0x9814+y*32])
  def text(self):return '\n'.join(self.row(y) for y in range(18))
  def go(self,test):
-  for _ in range(13):
+  for _ in range(14):
    if self.get('selected_test')==test:return
    self.press('right')
   raise AssertionError(('Browser never reached test',test))

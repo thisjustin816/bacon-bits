@@ -29,10 +29,15 @@ uint8_t bb_joypad(void) NONBANKED;
 #define UI_FIELD 6
 #define UI_BOTTOM 15
 #define UI_DETAIL 17
-#ifdef BB_MBC3
+/* Bit 3 of the bank register drives the motor on a rumble cartridge, so only
+   the 128 KiB release may use it to pick a save bank. */
+#if defined(BB_MBC3)
 #define BB_RAM_BANKS 4
+#elif defined(BB_SRAM128)
+#define BB_RAM_BANKS 16
 #else
 #define BB_RAM_BANKS 8
+#define BB_RUMBLE
 #endif
 uint8_t bb_exit(void) NONBANKED;
 void platform_run(void) BANKED;
@@ -44,7 +49,9 @@ void flicker_run(void) BANKED;
 void sram_run(void) BANKED;
 void burn_run(void) BANKED;
 void slowdown_run(void) BANKED;
-/* Burn In's scratch test and Slowdown's run state, which never run at once. */
+void report_run(void) BANKED;
+/* Burn In's scratch test, Slowdown's run state and Cart report's readings,
+   which never run at once. */
 extern uint8_t bb_shared[256];
 char *ui_decimal(char *out,uint32_t n);
 uint8_t ui_number(uint8_t x,uint8_t y,uint32_t n);
@@ -59,8 +66,10 @@ void ui_field(uint8_t row,const char *label,const char *value,uint8_t selected);
 void ui_value(uint8_t row,const char *label,uint32_t value,uint8_t selected);
 void ui_status(const char *text);
 void ui_corner(const char *text);
-uint8_t ui_confirm(const char *message);
+uint8_t ui_confirm(const char *message,const char *note);
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen);
+uint8_t bb_rom_same(uint16_t bank) NONBANKED;
+uint16_t bb_rom_page(uint8_t bank,uint8_t page,uint16_t crc) NONBANKED;
 uint16_t bb_rom_crc(uint8_t bank,uint16_t offset,uint16_t count,uint16_t crc) NONBANKED;
 void bb_cpu(uint8_t fast) NONBANKED;
 uint16_t bb_frame(void) NONBANKED;
@@ -89,6 +98,9 @@ uint8_t ui_page(const char *title,const char *page,uint8_t key);
 void ui_hardware(uint8_t scene,uint8_t frame) BANKED;
 void rtc_run(void) BANKED;
 void rtc_read(uint8_t latch) BANKED;
+uint8_t rtc_probe(void) BANKED;
+extern uint8_t rtc_data[5];
+uint16_t burn_reference(uint8_t bank) BANKED;
 void led_run(void) BANKED;
 void ir_run(void) BANKED;
 void printer_run(void) BANKED;

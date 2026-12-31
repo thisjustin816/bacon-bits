@@ -4,7 +4,7 @@
 #include "sram.h"
 extern const uint16_t burn_expected[8];
 #ifdef BB_MBC3
-extern uint8_t rtc_valid,rtc_data[5];
+extern uint8_t rtc_valid;
 #endif
 uint32_t burn_seconds,burn_cycles,burn_errors;
 uint16_t burn_first_expected,burn_first_read,burn_first_offset;
@@ -16,22 +16,27 @@ static const char *const presets[]={"","Quick check","Long soak","Output load","
 static const char *const notes[]={"Keep settings","1 min / medium","30 min / high load",
 #ifdef BB_MBC3
  "Audio + RTC"
-#else
+#elif defined(BB_RUMBLE)
  "Audio + rumble"
+#else
+ "Audio pulses"
 #endif
 ,"Read only SRAM"};
+uint16_t burn_reference(uint8_t bank) BANKED {return burn_expected[bank];}
 static const uint8_t minutes[]={1,5,10,30,60,0};
 static void fail(uint8_t kind,uint8_t b,uint16_t a,uint16_t want,uint16_t got){if(!burn_errors){burn_first_kind=kind;burn_first_bank=b;burn_first_offset=a;burn_first_expected=want;burn_first_read=got;}++burn_errors;}
 static void outputs_off(void){burn_audio(255);
-#ifndef BB_MBC3
+#ifdef BB_RUMBLE
  bb_rumble_stop();
 #endif
  bb_cpu(0);}
 static void settings(uint8_t page,uint8_t row){ui_page("Burn in",page?"2/2":"1/2",0x70u|page);if(!page){if(minutes[duration])ui_value(0,"Minutes",minutes[duration],row==0);else ui_field(0,"Minutes","Loop",row==0);ui_field(1,"Load",load==0?"Light":load==1?"Medium":"High",row==1);ui_field(2,"CPU",fast?"Double":"Normal",row==2);ui_field(3,"On fail",onfail?"Continue":"Stop",row==3);}else{ui_field(0,"Audio",output==0?"Off":output==1?"Pulse":output==2?"Wave":"Noise",row==0);
 #ifdef BB_MBC3
 ui_field(1,"RTC",motor?"Watch":"Skip",row==1);
-#else
+#elif defined(BB_RUMBLE)
 ui_value(1,"Rumble f",motor,row==1);
+#else
+ui_field(1,"Rumble","None",row==1);
 #endif
 ui_field(2,"SRAM",ram_check?"Verify":"Skip",row==2);ui_field(3,"Scratch","256 B",0);}ui_status("Ready");}
 /* Minutes and seconds for the first hour, then hours and minutes, then whole
@@ -44,7 +49,7 @@ static void status_body(uint8_t page){if(!page){uint8_t i;char s[12];
  ui_hardware(2,(uint8_t)burn_seconds&3u);
  ui_text(10,6,"Run");ui_pad(14,6,elapsed(s,burn_seconds),5);ui_text(10,8,"Cycles");ui_count(10,10,burn_cycles,9);ui_text(10,12,"Errors");ui_count(17,12,burn_errors,2);
  for(i=0;i<8;++i)ui_cell(10+i,14,burn_first_kind==1 && burn_first_bank==i?UI_FAIL:burn_bank==i?UI_PASS:UI_EMPTY);
-}else{if(burn_first_kind==4){ui_value(0,"RTC reg",burn_first_offset,0);ui_value(1,"Maximum",burn_first_expected,0);ui_value(2,"Read",burn_first_read,0);ui_value(3,"Errors",burn_errors,0);}
+}else{vsync();if(burn_first_kind==4){ui_value(0,"RTC reg",burn_first_offset,0);ui_value(1,"Maximum",burn_first_expected,0);ui_value(2,"Read",burn_first_read,0);ui_value(3,"Errors",burn_errors,0);}
  else if(!burn_first_kind){ui_field(0,"Result",burn_cycles?"No error":"Partial",0);ui_value(1,"Cycles",burn_cycles,0);ui_value(2,"Seconds",burn_seconds,0);ui_field(3,"Scratch","Pass",0);}
  else {if(burn_first_kind==2)ui_field(0,"Area","Scratch",0);else ui_value(0,"Bank",burn_first_bank,0);
  if(burn_first_kind==1)ui_field(1,"Scope","16K bank",0);else ui_value(1,"Offset",burn_first_offset,0);
@@ -80,19 +85,19 @@ void burn_run(void) BANKED {uint8_t row=0,page=0,key,old=0,n,finished=0,i,patter
   continue;
  }
  if(finished){if(n&J_B)return;if(n&J_SELECT){page^=1;status(page);}if(n&J_START){finished=0;settings(page,row);}continue;}
-#ifndef BB_MBC3
+#ifdef BB_RUMBLE
  n|=ui_repeat(key,page && row==1);
 #endif
  if(n&J_B)return;if(n&J_SELECT){page^=1;row=0;}if(n&J_UP)row=(row+(page?2u:3u))%(page?3u:4u);if(n&J_DOWN)row=(row+1u)%(page?3u:4u);
  if(n&(J_LEFT|J_RIGHT)){uint8_t add=(n&J_RIGHT)?1:255;if(!page){if(!row)duration=(duration+((add==1)?1:5))%6;else if(row==1)load=(load+((add==1)?1:2))%3;else if(row==2 && _cpu==CGB_TYPE)fast^=1;else if(row==3)onfail^=1;}else {if(!row)output=(output+add)&3;else if(row==1){
 #ifdef BB_MBC3
 motor^=1;
-#else
+#elif defined(BB_RUMBLE)
 if(add==1 && motor<6)++motor;if(add!=1 && motor)--motor;
 #endif
 }else if(row==2)ram_check^=1;}}
  if(n&J_A){for(i=0;i<8;++i)expected[i]=burn_expected[i];burn_seconds=burn_cycles=burn_errors=phase=0;burn_first_kind=burn_first_bank=burn_first_expected=burn_first_read=burn_first_offset=0;burn_bank=0;offset=0;crc=0xffff;last=bb_frame();burn_running=1;if(output)burn_audio(output==1?0:output==2?2:3);
-#ifndef BB_MBC3
+#ifdef BB_RUMBLE
  if(motor)bb_rumble_start(motor);
 #endif
  bb_cpu(fast);ram_active=ram_check?sram_begin(0):0;burn_ram_status=ram_check?(ram_active?1:4):0;page=0;status(page);}else if(n)settings(page,row);

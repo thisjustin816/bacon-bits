@@ -3,12 +3,11 @@ from pathlib import Path
 from generated import write_generated
 from PIL import Image,ImageDraw
 ROOT=Path(__file__).resolve().parents[1]
-# Scenes 0 and 5-8 are the browser pages: 0 is page 1 with the Rumble card and
-# 7 page 1 with the Clock card, then 5, 6 and 8 are pages 2, 3 and 4.
-SCENES=9
-# Each release shows only its own first page, so a build carries only that
-# scene's data and the other number points at it.
-RELEASE_ONLY={0:'#ifndef BB_MBC3',7:'#ifdef BB_MBC3'}
+# Scenes 0 and 5-7 are the four browser pages. The third card differs by
+# release, and where it is Report the last page does without that card.
+SCENES=8
+RELEASES=[('mbc3','#if defined(BB_MBC3)'),('sram128','#elif defined(BB_SRAM128)'),('mbc5','#else')]
+PER_RELEASE=(0,7)
 def canvas():
  im=Image.new('P',(160,144),0);return im,ImageDraw.Draw(im)
 def chip(d,x,y):
@@ -70,11 +69,18 @@ def beam(d,x,y,phase):
  for i in range(3):
   r=6+i*4;cx=x+9+i*3
   d.arc((cx-r+3,y+10-r,cx+r+3,y+10+r),-42,42,fill=3 if i==phase%4 else 2,width=2)
-def picture(scene,phase):
+def cartridge(d,x,y,phase):
+ # Cart report: a cartridge whose label is a list, read one line at a time.
+ d.rectangle((x,y,x+25,y+23),fill=3);d.rectangle((x+2,y+2,x+23,y+21),fill=1);d.point((x+25,y),fill=0)
+ for i in range(3):d.line((x+6+i*5,y+3,x+9+i*5,y+3),fill=3)
+ d.rectangle((x+4,y+6,x+21,y+19),fill=3);d.rectangle((x+5,y+7,x+20,y+18),fill=0)
+ for i in range(3):d.rectangle((x+7,y+9+i*3,x+18-i*2,y+10+i*3),fill=2 if i==phase else 3)
+def picture(scene,phase,release='mbc5'):
  im,d=canvas()
- if scene==8:
+ if scene==7:
   panel(d,4,37);tracks(d,4,37,phase)
- elif scene in [0,5,6,7]:
+  if release!='sram128':panel(d,82,37);cartridge(d,82+24,37+5,phase)
+ elif scene in [0,5,6]:
   for i,(x,y) in enumerate([(4,37),(82,37),(4,85),(82,85)]):
    panel(d,x,y)
    if scene==5:
@@ -112,7 +118,8 @@ def picture(scene,phase):
     d.line((x+22,y+11,x+53,y+11),fill=3,width=2)
     d.rectangle((x+26+phase*8,y+9,x+29+phase*8,y+12),fill=2)
    elif i==2:
-    if scene==7:clock(d,x+25,y+3,phase)
+    if release=='mbc3':clock(d,x+25,y+3,phase)
+    elif release=='sram128':cartridge(d,x+24,y+5,phase)
     else:motor(d,x+18,y+2,phase)
    else:
     for j,h in enumerate([7,15,23,13,9]):d.rectangle((x+23+j*6,y+28-h,x+26+j*6,y+27),fill=2 if (j+phase)%3 else 3)
@@ -147,31 +154,30 @@ def encode_tile(im,tx,ty):
 def array(name,data):return 'static const uint8_t '+name+'[]={'+','.join(map(str,data))+'};\n'
 def main():
  output='/* Generated original instrument drawings; tools/scenes.py. */\n'
- sizes=[]
- for scene in range(SCENES):
-  union=[bytes(16)];maps=[];rect=(0,4,20,13) if scene in [0,5,6,7,8] else (1,6,18,8)
+ def draw(scene,release='mbc5'):
+  union=[bytes(16)];maps=[];rect=(0,4,20,13) if scene in [0,5,6,7] else (1,6,18,8)
   for phase in range(4):
-   im=picture(scene,phase);m=[]
+   im=picture(scene,phase,release);m=[]
    for y in range(rect[1],rect[1]+rect[3]):
     for x in range(rect[0],rect[0]+rect[2]):
      tile=encode_tile(im,x,y)
      if tile not in union:union.append(tile)
      m.append(0 if tile==bytes(16) else 112+union.index(tile)-1)
    maps.append(m)
-  assert len(union)-1<=120,(scene,len(union))
+  assert len(union)-1<=120,(scene,release,len(union))
   assert max(sum(a!=b for a,b in zip(old,new)) for old in maps for new in maps)<=32, "Animation update queue too small"
-  block=array('scene_tiles_'+str(scene),b''.join(union[1:]))
-  for phase,m in enumerate(maps):block+=array('scene_map_'+str(scene)+'_'+str(phase),m)
-  output+=RELEASE_ONLY[scene]+'\n'+block+'#endif\n' if scene in RELEASE_ONLY else block
-  sizes.append((len(union)-1,rect));print('scene',scene,'tiles',len(union)-1)
- # One sizes table serves both builds, so the two first pages must match in size.
- assert sizes[0]==sizes[7],(sizes[0],sizes[7])
- names=['scene_tiles_{}']+['scene_map_{}_'+str(f) for f in range(4)]
- output+='#ifdef BB_MBC3\n'+''.join(f'#define {n.format(0)} {n.format(7)}\n' for n in names)
- output+='#else\n'+''.join(f'#define {n.format(7)} {n.format(0)}\n' for n in names)+'#endif\n'
+  print('scene',scene,release if scene in PER_RELEASE else 'shared','tiles',len(union)-1)
+  return array('scene_tiles_'+str(scene),b''.join(union[1:]))+''.join(array('scene_map_'+str(scene)+'_'+str(phase),m) for phase,m in enumerate(maps)),(len(union)-1,*rect)
+ shared={}
+ for scene in range(SCENES):
+  if scene not in PER_RELEASE:block,shared[scene]=draw(scene);output+=block
+ for release,guard in RELEASES:
+  output+=guard+'\n';sizes=dict(shared)
+  for scene in PER_RELEASE:block,sizes[scene]=draw(scene,release);output+=block
+  output+='static const uint8_t scene_sizes['+str(SCENES)+'][5]={'+','.join('{'+','.join(map(str,sizes[i]))+'}' for i in range(SCENES))+'};\n'
+ output+='#endif\n'
  output+='static const uint8_t *const scene_tiles[]={'+','.join('scene_tiles_'+str(i) for i in range(SCENES))+'};\n'
  output+='static const uint8_t *const scene_maps['+str(SCENES)+'][4]={'+','.join('{'+','.join('scene_map_'+str(i)+'_'+str(f) for f in range(4))+'}' for i in range(SCENES))+'};\n'
- output+='static const uint8_t scene_sizes['+str(SCENES)+'][5]={'+','.join('{'+','.join(map(str,(n,*r)))+'}' for n,r in sizes)+'};\n'
  write_generated(ROOT/'src/scene_data.h',output)
 
 if __name__=='__main__':main()

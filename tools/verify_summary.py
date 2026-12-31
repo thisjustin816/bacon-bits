@@ -1,4 +1,4 @@
-"""Merge the verification.json files of the CI shards and fail unless every expected suite passed on one pair of ROMs."""
+"""Merge the verification.json files of the CI shards and fail unless every expected suite passed on one set of ROMs."""
 import json,os,sys
 from pathlib import Path
 expected=Path(sys.argv[1]).read_text().split()

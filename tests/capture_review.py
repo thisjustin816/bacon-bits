@@ -1,14 +1,14 @@
 """Capture cartridge inputs and animations from the compiled release ROMs."""
 from pathlib import Path
-import tempfile,shutil
+import random,tempfile,shutil
 from PIL import Image,ImageDraw
 from pyboy import PyBoy
 from media import record
 ROOT=Path(__file__).resolve().parents[1];shots=[];browsers=[]
 with tempfile.TemporaryDirectory() as td:
- # Index 12 is the MBC3 release's Clock and 13 is Slowdown; the Printer prints on PyBoy's printer.
- for selected in range(14):
-  variant='mbc3' if selected==12 else '';pick={12:2,13:12}.get(selected,selected)
+ # Index 12 is the MBC3 release's Clock, 13 is Slowdown and 14 is Report; the Printer prints on PyBoy's printer.
+ for selected in range(15):
+  variant='mbc3' if selected==12 else '';pick={12:2,13:12,14:13}.get(selected,selected)
   f=Path(td)/f'{selected}.gbc';shutil.copy(ROOT/'build'/variant/'bacon-bits.gbc',f)
   paper=dict(printer=True,printer_output=td) if selected==11 else {}
   p=PyBoy(str(f),window='null',sound_emulated=False,**paper);p.set_emulation_speed(0)
@@ -22,7 +22,12 @@ with tempfile.TemporaryDirectory() as td:
     for _ in range(40):p.tick(2,True);frames.append(p.screen.image.convert('RGB').resize((480,432),Image.Resampling.NEAREST))
     frames[0].save(ROOT/'assets/browser.gif',save_all=True,append_images=frames[1:],duration=34,loop=0)
    press('a');p.tick(90,True)
-   if pick>=3 or pick==1 or selected==12:
+   if selected==14:
+    # Save memory in use, so the banks can be told apart.
+    rng=random.Random(1)
+    for bank in range(8):p.memory[bank,0xa000:0xc000]=[rng.randrange(256) for _ in range(8192)]
+    p.tick(500,True);press('a');press('down');press('a');p.tick(400,True);press('select')
+   elif pick>=3 or pick==1 or selected==12:
     if pick==4:
      for _ in range(3):press('down')
     if pick==6:press('down')
@@ -42,7 +47,7 @@ with tempfile.TemporaryDirectory() as td:
    p.screen.image.save(ROOT/'build'/f'review-test-{selected}.png');shots.append(p.screen.image.convert('RGB'))
   finally:p.stop(save=False)
  board=Image.new('RGB',(680,848),(227,219,200));d=ImageDraw.Draw(board)
- labels=['Platform','Link','Rumble','Audio','D-pad diagonals','Display settings','SRAM pattern check','Burn in','Cart LED','Infrared','Flicker comparison','Printer','Clock','Slowdown Pulse run']
+ labels=['Platform','Link','Rumble','Audio','D-pad diagonals','Display settings','SRAM pattern check','Burn in','Cart LED','Infrared','Flicker comparison','Printer','Clock','Slowdown Pulse run','Cart report']
  for i,(im,label) in enumerate(zip(shots,labels)):
   x=8+i%4*168;y=8+i//4*168;board.paste(im,(x,y));d.text((x,y+146),label,fill=(64,40,32))
  # The last row holds the four browser pages.

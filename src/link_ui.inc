@@ -74,7 +74,7 @@ static void link_near(void) {
   ui_field(i,when,frames_text,0);if(running)service();
  }
 }
-static void link_begin(void) {link_view=255;link_detail=0;mark_step=0xffffu;ui_scene(2,0);}
+static void link_begin(void) {ui_cover();link_view=255;link_detail=0;mark_step=0xffffu;ui_scene(2,0);}
 static const char *const link_rates[]={"Paced","Burst","Full","Custom"};
 static const char *const link_preset_names[]={"","Soak","Packets only","Full speed","Busy game"};
 static const char *const link_preset_notes[]={"Keep settings","All load / burst","Sustain / paced","Fast wire / 2x CPU","8 lines masked"};

@@ -10,7 +10,7 @@ syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',(BUILD/'b
 assert syms['_serial_isr']<0x4000,'The serial interrupt must stay callable while the UI switches banks'
 assert syms['_rumble_program']==0x34000,hex(syms['_rumble_program'])
 rom=(BUILD/'bacon-bits.gbc').read_bytes();assert len(rom)==131072
-assert rom[0x143]==0x80 and (rom[0x147],rom[0x149]) in [(0x1e,5),(0x10,3)]
+assert rom[0x143]==0x80 and (rom[0x147],rom[0x149]) in [(0x1e,5),(0x10,3),(0x1b,4)]
 header=0
 for byte in rom[0x134:0x14d]:header=(header-byte-1)&255
 assert header==rom[0x14d]
@@ -44,7 +44,10 @@ for bank in range(8):
  if bank==0:data=data[:0x14e]+data[0x150:]
  if bank==7:data=data[16:]
  assert binascii.crc_hqx(data,0xffff)==int.from_bytes(rom[7*16384+bank*2:7*16384+bank*2+2],'little'),bank
-print(str(32 if rom[0x147]==0x10 else 64)+' KiB SRAM header and independent per-bank CRC manifest passed')
+# Cart report tells one bank from another by this sample, so no two may match.
+samples=[rom[bank*16384+0x800:bank*16384+0x1000:64] for bank in range(8)]
+assert len(set(samples))==8 and all(len(set(sample))>8 for sample in samples),'Cart report cannot tell the ROM banks apart'
+print(str({3:32,5:64,4:128}[rom[0x149]])+' KiB SRAM header and independent per-bank CRC manifest passed')
 
 for name,start,size in re.findall(r'^(_DATA|_INITIALIZED)\s+([\dA-F]+)\s+([\dA-F]+)',(BUILD/'bacon-bits.map').read_text(),re.M):
  start=int(start,16);size=int(size,16)
@@ -55,8 +58,10 @@ for name,start,size in re.findall(r'^(_DATA|_INITIALIZED)\s+([\dA-F]+)\s+([\dA-F
 from lettering import tiles as font_tiles
 font=syms['_bb_font'];assert rom[font:font+1536]==font_tiles(), 'The compiled mixed-case font is stale'
 scene_source=(ROOT/'src/scene_data.h').read_text()
-scene_sizes=re.search(r'scene_sizes\[9\]\[5\]=\{(.+)\};',scene_source)[1]
-counts=[int(row.split(',')[0]) for row in re.findall(r'\{([^{}]+)\}',scene_sizes)]
+# Each release has its own table; hold every one of them to the budget.
+per_release=[[int(row.split(',')[0]) for row in re.findall(r'\{([^{}]+)\}',table)] for table in re.findall(r'scene_sizes\[8\]\[5\]=\{(.+)\};',scene_source)]
+assert len(per_release)==3 and all(len(table)==8 for table in per_release),per_release
+counts=[max(column) for column in zip(*per_release)]
 # The tile layout comes from src/bb.h and the code that loads each range, so a
 # moved base or a longer range is judged by its real values.
 ui={n:int(v,0) for n,v in re.findall(r'^#define (UI_\w+) (\d+|0x[\da-fA-F]+)u?$',(ROOT/'src/bb.h').read_text(),re.M)}
@@ -66,7 +71,7 @@ chrome=int(re.search(r'set_bkg_data\(UI_CHROME,(\d+),bb_chrome\)',main_source)[1
 assert art_tiles('bb_font')==ui['UI_FONT_COUNT'] and art_tiles('bb_chrome')==chrome and art_tiles('bb_probes')==probes,(art_tiles('bb_font'),art_tiles('bb_chrome'),art_tiles('bb_probes'))
 assert ui['UI_FONT_COUNT']<=ui['UI_CHROME'] and ui['UI_CHROME']+chrome<=ui['UI_PASS'],'Chrome overlaps the font or the probe marks'
 assert ui['UI_PASS']+probes<=ui['UI_LINK_BALL']<ui['UI_LINK_RING']<ui['UI_ART'],'Link sprites overlap the font or instruments'
-assert len(counts)==9 and max(counts)<=128,counts
+assert max(counts)<=128,counts
 assert ui['UI_ART']+max(counts)<=ui['UI_FOCUS'],'Instrument tiles overlap the focus border'
 focus_slots=eval(re.search(r'^ slots=(.+)$',(ROOT/'tools/controls_art.py').read_text(),re.M)[1],{'range':range,'list':list})
 assert focus_slots==list(range(ui['UI_FOCUS'],ui['UI_FOCUS']+8))+list(range(ui['UI_FOCUS_EXTRA'],ui['UI_FOCUS_EXTRA']+4)),('Focus art slots differ from src/bb.h',focus_slots)
