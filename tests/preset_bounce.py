@@ -17,10 +17,10 @@ def bounced_pick(c):
 
 rom=Path(sys.argv[1]) if len(sys.argv)>1 else ROMS['mbc5']
 failures=[]
-for test,name,running,expect in ((10,'Flicker','flicker_running','FLICKER'),(9,'Infrared','ir_running','INFRARED'),(12,'Slowdown','slow_running','SLOWDOWN')):
+for name,running,expect in (('Flicker','flicker_running','FLICKER'),('Infrared','ir_running','INFRARED'),('Slowdown','slow_running','SLOWDOWN')):
  c=Cart(rom)
  try:
-  c.go(test);c.press('a');assert 'presets' in c.row(4),c.text()
+  c.go(name);c.press('a');assert 'presets' in c.row(4),c.text()
   bounced_pick(c)
   if c.get(running) or expect not in c.text().upper():failures.append((name,c.get(running),c.row(4)))
  finally:c.p.stop(save=False)

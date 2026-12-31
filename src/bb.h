@@ -47,7 +47,10 @@ uint8_t bb_joypad(void) NONBANKED;
 #if BB_ROM_BANKS>8
 #define BB_LARGE
 #endif
+/* bb_exit opens the return dialog when bb_leave says that someone asked for it. */
 uint8_t bb_exit(void) NONBANKED;
+uint8_t bb_leave(void) NONBANKED;
+extern uint8_t bb_raw,bb_stuck,bb_watch,bb_ask,bb_code,bb_leaving;
 void platform_run(void) BANKED;
 void link_run(void) BANKED;
 void audio_run(void) BANKED;
@@ -72,9 +75,10 @@ void ui_screen(const char *title,const char *page);
 void ui_frame(uint8_t bottom,const char *title,const char *page);
 void ui_field(uint8_t row,const char *label,const char *value,uint8_t selected);
 void ui_value(uint8_t row,const char *label,uint32_t value,uint8_t selected);
+void ui_beam(uint8_t y);
 void ui_status(const char *text);
 void ui_corner(const char *text);
-uint8_t ui_confirm(const char *message,const char *note);
+uint8_t ui_confirm(const char *message,const char *note,const char *more);
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen);
 uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED;
 #ifdef BB_LARGE
@@ -118,6 +122,7 @@ void led_run(void) BANKED;
 void ir_run(void) BANKED;
 void printer_run(void) BANKED;
 void rumble_view(void) BANKED;
+void rumble_hint(void) BANKED;
 void rumble_ui_reset(void) BANKED;
 void ui_scene(uint8_t scene,uint8_t frame) BANKED;
 void ui_scene_part(uint8_t frame,uint8_t x,uint8_t y,uint8_t w,uint8_t h) BANKED;

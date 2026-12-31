@@ -58,10 +58,11 @@ join them on one menu with the same controls.
 
 ## Controls
 
-Left and Right browse the tests, Up and Down move between rows, and A opens
-one. Each test opens on a list of presets, and Continue keeps the last
-settings. Anything that erases or changes the cartridge asks first, with No
-selected. [The manual](MANUAL.md) covers every control and limit.
+Left and Right browse the tests, Up and Down move between rows, and A or
+Start opens one. Each test opens on a list of presets, and Continue keeps the
+last settings. Anything that erases or changes the cartridge says what is lost
+and asks first, with No selected. One broken or stuck button doesn't lock
+anything: the D-pad alone can leave every test. [The manual](MANUAL.md) covers every control and limit.
 
 ## Downloads
 
@@ -73,10 +74,10 @@ has the ROMs and their hashes. Builds of every push are on the
 [Actions page](https://github.com/thisjustin816/bacon-bits/actions/workflows/build.yml),
 where signed-in GitHub users can download them.
 
-| ROM | Cartridge | Third test |
+| ROM | Cartridge | Fourth card |
 | --- | --- | --- |
 | Bacon.Bit.Bench.MBC5.vX.Y.Z.gbc | MBC5 with rumble, up to 64 KiB SRAM | Rumble |
-| Bacon.Bit.Bench.MBC5.128K.SRAM.vX.Y.Z.gbc | MBC5 without rumble, up to 128 KiB SRAM | Report |
+| Bacon.Bit.Bench.MBC5.128K.SRAM.vX.Y.Z.gbc | MBC5 without rumble, up to 128 KiB SRAM | Audio |
 | Bacon.Bit.Bench.MBC3.vX.Y.Z.gbc | MBC3 with clock, 32 KiB SRAM | Clock |
 | Bacon.Bit.Bench.MBC5.8.MiB.ROM.vX.Y.Z.gbc | MBC5 with rumble, 8 MiB of ROM, up to 64 KiB SRAM | Rumble |
 | Bacon.Bit.Bench.MBC3.2.MiB.ROM.vX.Y.Z.gbc | MBC3 with clock, 2 MiB of ROM, 32 KiB SRAM | Clock |
@@ -85,7 +86,7 @@ The first three ROMs are 128 KiB and load quickly. The two large ones fill
 every ROM bank their mapper can reach, and add Big ROM, which reads them all.
 They take longer to load, so use them for that test. All five run on Game Boy,
 Game Boy Color and Game Boy Advance hardware. Each includes every other test.
-Choose the one that matches your flash cart's mapper and save memory. The third
+Choose the one that matches your flash cart's mapper and save memory. The fourth
 card shows which one is running. The MBC5 ROMs also drive the insideGadgets RGB
 LED cartridge. The MBC3 ROM leaves that page off, because the same writes
 control its clock.
@@ -177,7 +178,8 @@ SHA256SUMS, and uploads the ROMs and their hashes as an artifact named by
 `git describe`.
 
 To release, run the workflow from the Actions page on the default branch with
-a new version such as `v1.2.0`. After the build passes, it tags that commit and
+a new version such as `v1.2.0`. Set [VERSION](VERSION) to the same number
+first, since the menu shows it and the workflow stops if they differ. After the build passes, it tags that commit and
 publishes the ROMs and their hashes as a release. Naming an existing version,
 or pushing its tag, rebuilds that tag and replaces its files. Asset names use
 dots between words so GitHub keeps the checksum filenames. The workflow

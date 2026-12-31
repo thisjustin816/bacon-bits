@@ -8,8 +8,9 @@ static const char *const presets[]={"","Pixel check","Color range","Motion check
 static const char *const notes[]={"Keep settings","1 pixel checker","32 gray levels","2 px per frame","30 frame interval"};
 static const char *const names[]={"Solid","Grid","Checker","Stripes","Ramps","Scroll","Flicker"};
 static const char *const colors[]={"White","Black","Gray","Red","Green","Blue"};
-/* The shade a monochrome console shows for each color. */
-static const uint8_t shades[]={0,3,1,2,2,2};
+/* The shade a monochrome console shows for each color it offers: the three
+   primaries would all come out the same. */
+static const uint8_t shades[]={0,3,1};
 /* wait is 0 only straight after the loop's own vsync, where a second wait
    would add a frame to every flicker phase. */
 /* A 1-pixel grid has no gaps, so Grid starts at 2. */
@@ -28,7 +29,8 @@ static void prepare(void) {
  /* The full view replaces the settings map, so settings must redraw after it.
     The LCD is off meanwhile: its tiles, map and palettes change in steps. */
  DISPLAY_OFF;display_ready=0;++ui_revision;HIDE_SPRITES;HIDE_WIN;SCX_REG=SCY_REG=0;VBK_REG=0;bb_header_dirty=1;
- for(tile=0;tile<16;++tile){for(y=0;y<8;++y){uint8_t bits=0;
+ /* Drawing outlasts a quick press, so the way out keeps reading the D-pad. */
+ for(tile=0;tile<16;++tile){for(y=0;y<8;++y){uint8_t bits=0;joypad();
   for(x=0;x<8;++x){px=(tile&3u)*8u+x;py=(tile>>2)*8u+y;kind=display_pattern;
    if(kind==0 || kind==6)on=0;
    else if(kind==1)on=(px%width==0 || py%width==0);
@@ -42,7 +44,7 @@ static void prepare(void) {
  /* Keep font/chrome resident until the outgoing settings map is replaced. */
  set_bkg_data(UI_ART,16,patterns);
  if(display_pattern==4){for(tile=0;tile<2;++tile){for(y=0;y<8;++y){uint8_t c=tile*2u+y/4u;patterns[y*2u]=(c&1)?255:0;patterns[y*2u+1u]=(c&2)?255:0;}set_bkg_data(UI_ART+16+tile,1,patterns);}}
- for(y=0;y<32;++y){
+ for(y=0;y<32;++y){joypad();
   for(x=0;x<32;++x){row_tiles[x]=display_pattern==4?UI_ART+16+(y&1u):UI_ART+(x&3u)+((y&3u)<<2);row_attrs[x]=display_pattern==4?((y>>1)&7u):0;}
   VBK_REG=0;set_bkg_tiles(0,y,32,1,row_tiles);if(_cpu==CGB_TYPE){VBK_REG=1;set_bkg_tiles(0,y,32,1,row_attrs);VBK_REG=0;}
  }
@@ -63,7 +65,7 @@ void display_run(void) BANKED {
   if(!display_running){press|=ui_repeat(key,page && sel<2);if(press&J_B)return;if(press&J_SELECT){page^=1;sel=0;}
    if(press&J_UP)sel=(sel+(page?2u:3u))%(page?3u:4u);if(press&J_DOWN)sel=(sel+1u)%(page?3u:4u);
    if(press&(J_LEFT|J_RIGHT)){int8_t step=(press&J_RIGHT)?1:-1;
-    if(!page){if(sel==0)display_pattern=(display_pattern+7u+step)%7u;else if(sel==1)display_color=(display_color+6u+step)%6u;else if(sel==2){display_width=(width_step()+5u+step)%5u;if(display_pattern==1 && !display_width)display_width=step>0?1:4;}else display_axis^=1;}
+    if(!page){if(sel==0)display_pattern=(display_pattern+7u+step)%7u;else if(sel==1){uint8_t count=_cpu==CGB_TYPE?6u:3u;display_color=(display_color+count+step)%count;}else if(sel==2){display_width=(width_step()+5u+step)%5u;if(display_pattern==1 && !display_width)display_width=step>0?1:4;}else display_axis^=1;}
     else {if(sel==0){if(step<0 && display_speed>1)--display_speed;if(step>0 && display_speed<8)++display_speed;}
      else if(sel==1){if(step<0 && display_interval>1)--display_interval;if(step>0 && display_interval<60)++display_interval;}else if(sel==2)display_invert^=1;}
    }

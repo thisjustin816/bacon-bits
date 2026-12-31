@@ -2,63 +2,64 @@
 from pathlib import Path
 import random,tempfile,shutil
 from PIL import Image,ImageDraw
+from cart import place
 from pyboy import PyBoy
 from media import record
+LABELS={'Platform':'Platform','Link':'Link','Rumble':'Rumble','Audio':'Audio','Buttons':'D-pad diagonals','Display':'Display settings','SRAM':'SRAM pattern check','Burn in':'Burn in','Cart LED':'Cart LED','Infrared':'Infrared','Flicker':'Flicker comparison','Printer':'Printer','Clock':'Clock','Slowdown':'Slowdown Pulse run','Report':'Cart report'}
 ROOT=Path(__file__).resolve().parents[1];shots=[];browsers=[]
 with tempfile.TemporaryDirectory() as td:
- # Index 12 is the MBC3 release's Clock, 13 is Slowdown and 14 is Report; the Printer prints on PyBoy's printer.
- for selected in range(15):
-  variant='mbc3' if selected==12 else '';pick={12:2,13:12,14:13}.get(selected,selected)
-  f=Path(td)/f'{selected}.gbc';shutil.copy(ROOT/'build'/variant/'bacon-bits.gbc',f)
-  paper=dict(printer=True,printer_output=td) if selected==11 else {}
+ # The Clock comes from the MBC3 release; the Printer prints on PyBoy's printer.
+ for name in LABELS:
+  variant='mbc3' if name=='Clock' else '';pick=place(variant or 'mbc5',name)
+  f=Path(td)/f'{name}.gbc';shutil.copy(ROOT/'build'/variant/'bacon-bits.gbc',f)
+  paper=dict(printer=True,printer_output=td) if name=='Printer' else {}
   p=PyBoy(str(f),window='null',sound_emulated=False,**paper);p.set_emulation_speed(0)
   def press(k,after=30):p.button_press(k);p.tick(8,True);p.button_release(k);p.tick(after,True)
   try:
    p.tick(240,True)
    for _ in range(pick):press('right')
-   if selected in [0,4,8,13]:browsers.append(p.screen.image.convert('RGB'))
-   if selected==0:
+   if not variant and pick%4==0:browsers.append(p.screen.image.convert('RGB'))
+   if name=='Platform':
     frames=[]
     for _ in range(40):p.tick(2,True);frames.append(p.screen.image.convert('RGB').resize((480,432),Image.Resampling.NEAREST))
     frames[0].save(ROOT/'assets/browser.gif',save_all=True,append_images=frames[1:],duration=34,loop=0)
    press('a');p.tick(90,True)
-   if selected==14:
+   if name=='Report':
     # Save memory in use, so the banks can be told apart.
     rng=random.Random(1)
     for bank in range(8):p.memory[bank,0xa000:0xc000]=[rng.randrange(256) for _ in range(8192)]
     p.tick(500,True);press('a');press('down');press('a');p.tick(400,True);press('select')
-   elif pick>=3 or pick==1 or selected==12:
-    if pick==4:
+   elif name not in ('Platform','Rumble'):
+    if name=='Buttons':
      for _ in range(3):press('down')
-    if pick==6:press('down')
+    if name=='SRAM':press('down')
     # Slowdown runs its Pulse preset.
-    if pick==12:press('down');press('down')
+    if name=='Slowdown':press('down');press('down')
     press('a');p.tick(60,True)
-   if pick==1:press('start')
-   if pick==3:press('a')
-   if pick==4:p.button_press('up');p.button_press('right');p.tick(16,True)
-   if pick==6:press('a');press('down');press('a',after=40)
-   if pick in [7,8,9,11,12] or selected==12:press('a')
-   if selected in [11,12,13]:p.tick({11:300,12:90,13:150}[selected],True)
-   if pick==3:
+   if name=='Link':press('start')
+   if name=='Audio':press('a')
+   if name=='Buttons':p.button_press('up');p.button_press('right');p.tick(16,True)
+   if name=='SRAM':press('a');press('down');press('a',after=40)
+   if name in ('Burn in','Cart LED','Infrared','Printer','Slowdown','Clock'):press('a')
+   p.tick({'Printer':300,'Clock':90,'Slowdown':150}.get(name,0),True)
+   if name=='Audio':
     frames=[]
     for _ in range(40):p.tick(2,True);frames.append(p.screen.image.convert('RGB').resize((480,432),Image.Resampling.NEAREST))
     frames[0].save(ROOT/'assets/audio.gif',save_all=True,append_images=frames[1:],duration=34,loop=0)
-   p.screen.image.save(ROOT/'build'/f'review-test-{selected}.png');shots.append(p.screen.image.convert('RGB'))
+   p.screen.image.save(ROOT/'build'/f'review-test-{name}.png');shots.append(p.screen.image.convert('RGB'))
   finally:p.stop(save=False)
  board=Image.new('RGB',(680,848),(227,219,200));d=ImageDraw.Draw(board)
- labels=['Platform','Link','Rumble','Audio','D-pad diagonals','Display settings','SRAM pattern check','Burn in','Cart LED','Infrared','Flicker comparison','Printer','Clock','Slowdown Pulse run','Cart report']
- for i,(im,label) in enumerate(zip(shots,labels)):
+ for i,(im,label) in enumerate(zip(shots,LABELS.values())):
   x=8+i%4*168;y=8+i//4*168;board.paste(im,(x,y));d.text((x,y+146),label,fill=(64,40,32))
  # The last row holds the four browser pages.
  for i,im in enumerate(browsers):board.paste(im,(8+i*168,680))
  board.resize((1360,1696),Image.Resampling.NEAREST).save(ROOT/'assets/review.png')
  # Presets remain part of the shared UI.
  preset_shots=[]
- for selected in [1,3,4,5,6,7,12]:
-  f=Path(td)/f'preset-{selected}.gbc';shutil.copy(ROOT/'build/bacon-bits.gbc',f);p=PyBoy(str(f),window='null',sound_emulated=False);p.set_emulation_speed(0);p.tick(240,True)
+ for name in ('Link','Audio','Buttons','Display','SRAM','Burn in','Slowdown'):
+  f=Path(td)/f'preset-{name}.gbc';shutil.copy(ROOT/'build/bacon-bits.gbc',f);p=PyBoy(str(f),window='null',sound_emulated=False);p.set_emulation_speed(0);p.tick(240,True)
   try:
-   for _ in range(selected):press('right')
+   for _ in range(place('mbc5',name)):press('right')
    press('a');p.tick(60,True);preset_shots.append(p.screen.image.convert('RGB'))
   finally:p.stop(save=False)
  board=Image.new('RGB',(1184,160),(227,219,200))
@@ -71,7 +72,7 @@ with tempfile.TemporaryDirectory() as td:
   p=PyBoy(str(f),window='null',sound_emulated=False,cgb=cgb);p.set_emulation_speed(0)
   try:
    p.tick(240,True)
-   for _ in range(4):press('right')
+   for _ in range(place('mbc5','Buttons')):press('right')
    controls.append(p.screen.image.convert('RGB'))
    press('a');press('a');p.button_press('up');p.button_press('right');p.tick(24,True)
    controls.append(p.screen.image.convert('RGB'))

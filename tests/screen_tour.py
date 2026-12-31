@@ -8,6 +8,7 @@ cell showing a font slot whose pattern no longer matches the font.
 import argparse,json,re,sys
 from pathlib import Path
 from PIL import Image
+from cart import ORDER,variant_of
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);a.add_argument('--rom',type=Path);a.add_argument('--frames',type=Path,help='folder for every recorded frame');a.add_argument('--variant',choices=['mbc5','mbc3','sram128','mbc3_2m','mbc5_8m'],help='tour one build only, for example with --rom')
@@ -37,7 +38,7 @@ def body_cells(image):
 def borrowed_cell(x,y):
  # On the browser, labels sit on rows 9 and 15; the focus border runs along each card's edge.
  return y in (4,9,10,15,16) or (x in (0,9,10,19) and 4<=y<=16)
-# The browser's footer reads "1 of 4" to "4 of 4" from column 7.
+# The browser's footer reads "1 of 4" to "4 of 4" from column 13.
 BROWSER_FOOTER=bytes(ord(c)-32 for c in 'of 4')
 
 class Tour:
@@ -46,7 +47,7 @@ class Tour:
   self.syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',rom.with_suffix('.noi').read_text(),re.M)}
   # Compare VRAM with the font compiled into this ROM.
   at=self.syms['_bb_font'];data=rom.read_bytes();self.font=data[(at>>16)*16384+(at&0xffff)-(16384 if at>>16 else 0):][:1536]
-  self.p=SameBoy(args.core,rom,model=model);self.name=f'{variant or "mbc5"}-{"cgb" if "Color" in model else "dmg"}'
+  self.order=ORDER[variant_of(rom)];self.p=SameBoy(args.core,rom,model=model);self.name=f'{variant or "mbc5"}-{"cgb" if "Color" in model else "dmg"}'
   self.history=[];self.step='boot';self.problems=[];self.full_view=False;self.frames=0;self.blank_run=0;self.blank_runs={};self.cells=None;self.change_run=0;self.change_runs={};self.animated=set();self.header=None;self.header_from=None
  def get(self,name):return self.p.read(self.syms['_'+name])[0]
  def text(self,y):
@@ -69,7 +70,7 @@ class Tour:
   if not self.full_view and self.step!='boot':
    if len(self.p.image.getcolors(65536) or [])<=1:self.problems.append((self.step,self.frames,'blank frame'))
    # Punctuation slots hold browser labels only while the browser is shown.
-   browser=bytes(cells[17*32+9:17*32+13])==BROWSER_FOOTER
+   browser=bytes(cells[17*32+15:17*32+19])==BROWSER_FOOTER
    # The cover window hides rows 3-17 while a screen is rebuilt; judge only what shows.
    covered=(self.p.read(0xff40)[0]&0x20) and self.p.read(0xff4a)[0]<=24
    for i,t in enumerate(visible):
@@ -112,8 +113,9 @@ class Tour:
   self.p.held={self.p.BUTTONS[key]};self.tick(8);self.p.held=set();self.tick(after)
  def chord(self):self.p.held={0,2,3,8};self.tick(80);self.p.held=set();self.tick(40)
  def go(self,test):
+  place=self.order.index(test)
   for _ in range(15):
-   if self.get('selected_test')==test:return
+   if self.get('selected_test')==place:return
    step=self.step;self.step=f'browse to {test}';self.press('right');self.step=step
   raise AssertionError((self.name,self.step,'Browser never reached test',test))
  def preset(self,choice):
@@ -135,58 +137,56 @@ results={}
 for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
  if args.variant and args.variant!={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128','mbc3-2m':'mbc3_2m','mbc5-8m':'mbc5_8m'}[variant]:continue
  for model in ['Game Boy Color','Game Boy']:
-  clock='mbc3' in variant;big=variant in ('mbc3-2m','mbc5-8m');motor=not variant or variant=='mbc5-8m';cards=15 if big else 14 if clock or motor else 13;report=13 if clock or motor else 2
-  t=Tour(variant,model);cgb='Color' in model
+  t=Tour(variant,model);clock='Clock' in t.order;big='Big ROM' in t.order;motor='Rumble' in t.order;cgb='Color' in model
   try:
    t.tick(600);t.header=t.p.image.crop((0,0,160,24)).tobytes()
    t.step='browser animation';t.tick(120)
-   for test in range(cards):t.step=f'browse {test}';t.go(test);t.tick(30)
+   for test in t.order:t.step=f'browse {test}';t.go(test);t.tick(30)
    t.step='browser up/down'
    for key in ['down','down','up','up']:t.press(key)
-   t.step='platform';t.go(0);t.press('a',120);t.expect('Platform');t.press('select');t.press('right');t.press('a');t.press('select');t.press('b',60);t.leave()
-   t.step='link';t.go(1);t.press('a',60);t.expect('Link presets');t.press('a',60);t.expect('Link setup');t.press('down');t.press('right');t.press('start',90)
+   t.step='platform';t.go('Platform');t.press('a',120);t.expect('Platform');t.press('select');t.press('right');t.press('a');t.press('select');t.press('b',60);t.leave()
+   t.step='link';t.go('Link');t.press('a',60);t.expect('Link presets');t.press('a',60);t.expect('Link setup');t.press('down');t.press('right');t.press('start',90)
    for views in (8,4,5):
     for _ in range(views):t.press('a',30)
     t.press('right',30)
    t.press('select');t.press('select');t.press('b');t.press('start',40);t.leave()
    if clock:
-    t.step='clock';t.go(2);t.preset(1);t.expect('Clock');t.press('a',200)
+    t.step='clock';t.go('Clock');t.preset(1);t.expect('Clock');t.press('a',200)
     for _ in range(4):t.press('select')
     t.press('a',40);t.press('b',40)
    elif motor:
-    t.step='rumble';t.go(2);t.press('a',90);t.expect('Rumble')
+    t.step='rumble';t.go('Rumble');t.press('a',90);t.expect('Rumble')
     for _ in range(4):t.press('b',30)
     t.p.held={t.p.BUTTONS['select']};t.tick(40);t.p.held=set();t.tick(30)
     t.press('start',90);t.press('start',40);t.leave()
-   t.step='report';t.go(report);t.press('a',30);t.expect('Cart report');t.press('b',20);t.press('a',10)
+   t.step='report';t.go('Report');t.press('a',30);t.expect('Cart report');t.press('b',20);t.press('a',10)
    t.until('A: read',1500,15)
    for _ in range(3):t.press('select')
    t.press('a',30);t.press('b',30);t.press('a',30);t.press('down');t.press('a',30);t.press('b',30);t.press('a',30);t.press('down');t.press('a',10)
    t.until('Nothing written',1500,15)
    for _ in range(3):t.press('select')
    t.press('b',60)
-   t.step='audio';t.go(3);t.preset(2);t.expect('Audio');t.animated=WAVE_CELLS;t.history=[];t.press('a',90);t.press('right');t.press('select');t.press('down');t.press('right');t.press('select');t.press('a');t.press('b',40);t.animated=set();t.history=[]
-   t.step='buttons';t.go(4);t.preset(1);t.expect('Buttons')
+   t.step='audio';t.go('Audio');t.preset(2);t.expect('Audio');t.animated=WAVE_CELLS;t.history=[];t.press('a',90);t.press('right');t.press('select');t.press('down');t.press('right');t.press('select');t.press('a');t.press('b',40);t.animated=set();t.history=[]
+   t.step='buttons';t.go('Buttons');t.preset(1);t.expect('Buttons')
    for _ in range(4):t.press('select')
    t.p.held={t.p.BUTTONS['up'],t.p.BUTTONS['right']};t.tick(30);t.p.held=set();t.tick(20);t.leave()
-   t.step='display settings';t.go(5);t.preset(1);t.expect('Display');t.press('select');t.press('select')
+   t.step='display settings';t.go('Display');t.preset(1);t.expect('Display');t.press('select');t.press('select')
    t.step='display full view';t.full_view=True;t.press('a',90);t.press('right',90);t.header_from=t.frames+HEADER_GRACE;t.press('b',10);t.full_view=False;t.header_from=None;t.step='display return';t.tick(60);t.press('b',40)
-   t.step='sram';t.go(6);t.preset(2);t.expect('SRAM');t.press('a');t.press('down');t.press('a',10);t.until('SRAM result',8000);t.tick(40);t.press('select');t.press('select');t.press('b');t.press('b',40)
-   t.step='burn in';t.go(7);t.preset(1);t.expect('Burn in');t.press('select');t.press('select');t.press('a',300);t.press('select');t.press('select');t.press('b',40);t.press('select');t.press('b',40)
-   t.step='cart led';t.go(8);t.press('a',30);t.expect('Cart LED')
-   if not clock:t.press('a',30);t.press('a',150);t.press('select');t.press('select')
-   t.press('b',40)
-   t.step='infrared';t.go(9);t.press('a',30);t.expect('Infrared')
+   t.step='sram';t.go('SRAM');t.preset(2);t.expect('SRAM');t.press('a');t.press('down');t.press('a',10);t.until('SRAM result',8000);t.tick(40);t.press('select');t.press('select');t.press('b');t.press('b',40)
+   t.step='burn in';t.go('Burn in');t.preset(1);t.expect('Burn in');t.press('select');t.press('select');t.press('a',300);t.press('select');t.press('select');t.press('b',40);t.press('select');t.press('b',40)
+   if not clock:
+    t.step='cart led';t.go('Cart LED');t.press('a',30);t.expect('Cart LED');t.press('a',30);t.press('a',150);t.press('select');t.press('select');t.press('b',40)
+   t.step='infrared';t.go('Infrared');t.press('a',30);t.expect('Infrared')
    if cgb:t.press('down');t.press('a',30);t.press('a',150);t.press('left');t.press('select');t.press('select')
    t.press('b',40)
-   t.step='flicker settings';t.go(10);t.preset(1);t.expect('Flicker')
+   t.step='flicker settings';t.go('Flicker');t.preset(1);t.expect('Flicker')
    for _ in range(4):t.press('select')
    t.step='flicker full view';t.full_view=True;t.press('a',120);t.header_from=t.frames+HEADER_GRACE;t.press('b',10);t.full_view=False;t.header_from=None;t.step='flicker return';t.tick(60);t.press('b',60)
-   t.step='printer';t.go(11);t.preset(1);t.expect('Printer');t.press('a',90);t.step='printer init check';t.press('select');t.press('a',90);t.press('b',40)
-   t.step='slowdown settings';t.go(12);t.preset(3);t.expect('Slowdown');t.press('select');t.press('select')
+   t.step='printer';t.go('Printer');t.preset(1);t.expect('Printer');t.press('a',90);t.step='printer init check';t.press('select');t.press('a',90);t.press('b',40)
+   t.step='slowdown settings';t.go('Slowdown');t.preset(3);t.expect('Slowdown');t.press('select');t.press('select')
    t.step='slowdown run';t.animated=RUN_CELLS;t.history=[];t.press('a',150);t.step='slowdown results';t.press('b',40);t.animated=set();t.history=[];t.press('start',40);t.press('b',40)
    if big:
-    t.step='big rom';t.go(14);t.press('a',30);t.expect('Big ROM');t.press('a',10);t.until('Pass',700,12);t.press('select');t.press('select');t.press('right');t.press('a',90);t.press('b',40);t.press('b',40)
+    t.step='big rom';t.go('Big ROM');t.press('a',30);t.expect('Big ROM');t.press('a',10);t.until('Pass',700,12);t.press('select');t.press('select');t.press('right');t.press('a',90);t.press('b',40);t.press('b',40)
    t.step='browser after tour';t.tick(120)
    grouped={}
    for step,frame,kind in t.problems:

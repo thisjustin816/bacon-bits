@@ -5,6 +5,7 @@ import re,json,tempfile,shutil,sys
 import numpy as np
 from audio_navigation import select_row,lower_index
 from audio_expected import PULSE_HZ
+from cart import place,variant_of
 from pyboy import PyBoy
 from header import pyboy_header,vram_header
 ROOT=Path(__file__).resolve().parents[1]
@@ -28,7 +29,9 @@ with tempfile.TemporaryDirectory() as td:
   for _ in range(frames):p.tick(1,True);chunks.append(p.sound.ndarray.copy())
   return np.concatenate(chunks,axis=0).astype(float)
  try:
-  p.tick(240,True);press('right');press('right');press('right');press('a');p.tick(60,True);press('up');press('a');p.tick(60,True)
+  p.tick(240,True)
+  for _ in range(place(variant_of(rom),'Audio')):press('right')
+  press('a');p.tick(60,True);press('up');press('a');p.tick(60,True)
   assert ' 64.0 HZ' in text(p),text(p)
   assert 'SILENT' in text(p) and get('tone_playing')==0
   press('a');assert 'PLAYING' in text(p)

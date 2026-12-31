@@ -2,6 +2,7 @@
 return chord must open it when Start lands a frame ahead of the others."""
 from pathlib import Path
 import tempfile,shutil,re,sys
+from cart import place
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
 rom=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'build/bacon-bits.gbc'
@@ -18,7 +19,9 @@ with tempfile.TemporaryDirectory() as td:
   for k in ['a','b','start','select']:p.button_release(k)
   p.tick(20,True)
  try:
-  p.tick(240,True);press('right');press('a');p.tick(60,True);press('a');p.tick(120,True)
+  p.tick(240,True)
+  for _ in range(place('mbc5','Link')):press('right')
+  press('a');p.tick(60,True);press('a');p.tick(120,True)
   assert p.memory[syms['_running']]==0
   chord();press('b');p.tick(90,True)
   p.screen.image.save(ROOT/'build/modal-regression-link.png')

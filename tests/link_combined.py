@@ -1,6 +1,7 @@
 """Run the original link behavior suites in the banked combined ROM."""
 from pathlib import Path
 import subprocess,shutil,sys,tempfile
+from cart import place
 ROOT=Path(__file__).resolve().parents[1]
 d=ROOT/'build/combined-link';d.mkdir(exist_ok=True);(d/'build').mkdir(exist_ok=True)
 shutil.copytree(ROOT/'vendor/link-sustain/tests',d/'tests',dirs_exist_ok=True)
@@ -23,12 +24,15 @@ patch(d/'tests/features.py',[
  ('screen_row(p, 2, 7)','screen_row(p, 17, 8)',2),
  ('has_color(screen_row(p, 3), is_red)',"verdict().startswith('FAIL')",4),
  ('has_color(screen_row(p, 3), is_green)',"verdict().startswith('PASS')",2),
- ('\n    inject.sequence = -1\n',"\n    def verdict():return ''.join(chr(t+32).upper() if t<96 else '#' for t in p.memory[0,0x9a21:0x9a29])\n    inject.sequence = -1\n",1)])
+ # The first B on a live link holds the picture and the next one stops it.
+ ('press("b"); assert get("running") == 0','stop(); assert get("running") == 0',1),
+ ('press("b"); press("start")','stop(); press("start")',2),
+ ('\n    inject.sequence = -1\n',"\n    def stop():\n        while get('running'): press('b')\n    def verdict():return ''.join(chr(t+32).upper() if t<96 else '#' for t in p.memory[0,0x9a21:0x9a29])\n    inject.sequence = -1\n",1)])
 with tempfile.TemporaryDirectory(prefix="bacon-link-") as temporary:
  source=Path(temporary)
  for name in ["src","tools","vendor"]:shutil.copytree(ROOT/name,source/name)
- shutil.copy(ROOT/'Makefile',source/'Makefile')
- subprocess.run(['make','AUTORUN=1','PYTHON='+sys.executable],cwd=source,check=True)
+ for name in ['Makefile','VERSION']:shutil.copy(ROOT/name,source/name)
+ subprocess.run(['make',f"AUTORUN={place('mbc5','Link')}",'PYTHON='+sys.executable],cwd=source,check=True)
  shutil.copy(source/'build/bacon-bits.gbc',d/'link-sustain.gbc')
  shutil.copy(source/'build/bacon-bits.noi',d/'link-sustain.noi')
 for args in [['features.py'],['paired.py'],['paired.py','--stress']]:

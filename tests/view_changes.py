@@ -36,20 +36,20 @@ for cgb in (True,False):
   change(c,'a',(mode,'Menu to Platform'));change(c,'select',(mode,'Platform to its first check'));change(c,'b',(mode,'Check to Platform'));change(c,'b',(mode,'Platform to menu'))
  finally:c.close()
  c=Cart(args.rom,cgb)
- try:c.go(1);c.press('a',after=60);assert 'presets' in c.row(4),c.text();change(c,'a',(mode,'Link presets to setup'))
+ try:c.go('Link');c.press('a',after=60);assert 'presets' in c.row(4),c.text();change(c,'a',(mode,'Link presets to setup'))
  finally:c.close()
  c=Cart(args.rom,cgb)
  try:
-  c.go(2);c.press('a',after=60);assert 'Rumble' in c.row(4),c.text()
+  c.go('Rumble');c.press('a',after=60);assert 'Rumble' in c.row(4),c.text()
   for step,key in enumerate(('right','up','a','b','up','b','down','b','b','start')):change(c,key,(mode,'Rumble',step,key))
  finally:c.close()
  c=Cart(args.rom,cgb)
- try:c.go(6);c.preset(2);c.press('a',after=40);c.press('down');assert 'Confirm' in c.row(4),c.text();change(c,'a',(mode,'SRAM confirm to run'),STILL)
+ try:c.go('SRAM');c.preset(2);c.press('a',after=40);c.press('down');assert 'Confirm' in c.row(4),c.text();change(c,'a',(mode,'SRAM confirm to run'),STILL)
  finally:c.close()
- for test,preset,rows,name in ((5,2,WHOLE,'Display'),(10,1,BESIDE,'Flicker')):
+ for preset,rows,name in ((2,WHOLE,'Display'),(1,BESIDE,'Flicker')):
   c=Cart(args.rom,cgb)
   try:
-   c.go(test);c.preset(preset);c.tick(40)
+   c.go(name);c.preset(preset);c.tick(40)
    change(c,'a',(mode,name,'settings to view'),rows)
    if name=='Display':change(c,'left',(mode,name,'view to view'),rows)
    change(c,'b',(mode,name,'view to settings'),rows)

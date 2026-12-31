@@ -26,7 +26,7 @@ Case names on the command line run only those parts.
 """
 import argparse,ctypes,io,re,sys
 from pathlib import Path
-from cart import Cart,ROMS,ROOT,symbols
+from cart import ROMS,ROOT,Cart,place,symbols
 a=argparse.ArgumentParser();a.add_argument('--core',type=Path);a.add_argument('--rom',type=Path,default=ROMS['mbc5']);a.add_argument('--mbc3',type=Path,default=ROMS['mbc3'])
 a.add_argument('parts',nargs='*',help='table, threshold, cycles, controls, cleanup (all of them by default)');args=a.parse_args()
 
@@ -39,7 +39,6 @@ INTERRUPT=(2240,2296)
 MARGIN=56
 # The readout handler's cycles from entry to return, whatever the counts hold.
 HANDLER_CYCLES=1044
-SLOWDOWN=12
 PATTERNS={'steady':0,'pulse':1,'ramp':2}
 
 def loops(percent,fast=False):
@@ -94,7 +93,7 @@ class Bench(Cart):
    found.append(entry);at+=2
  def settings(self,pattern,load,base=50,heavy=4,light=4,steps=30,fast=False):
   """Open Slowdown on its settings and set them in memory, as the rows would."""
-  self.go(SLOWDOWN);self.preset(1);assert 'Slowdown' in self.row(4),self.text()
+  self.go('Slowdown');self.preset(1);assert 'Slowdown' in self.row(4),self.text()
   self.ie=self.p.memory[0xffff]
   for name,value in (('slow_pattern',PATTERNS[pattern]),('slow_load',load//5),('slow_base',base//5),('slow_heavy',heavy),('slow_light',light),('slow_steps',steps),('slow_fast',int(fast))):self.put(name,value)
  def cleaned(self,context):
@@ -268,7 +267,7 @@ def control_cases():
  try:
   presets={1:dict(slow_pattern=0,slow_load=15),2:dict(slow_pattern=0,slow_load=25),3:dict(slow_pattern=1,slow_load=25,slow_base=10,slow_heavy=4,slow_light=4),
            4:dict(slow_pattern=2,slow_load=30,slow_base=5,slow_steps=60)}
-  c.go(SLOWDOWN);c.press('a');text=c.text()
+  c.go('Slowdown');c.press('a');text=c.text()
   assert 'Slowdown presets' in c.row(4) and 'Manual' in text and all(n in text for n in ('Under budget','Over budget','Pulse','Ramp')),text
   assert c.row(17).strip()=='Steady 75%',('First visit starts on Under budget',c.row(17))
   c.press('b')
@@ -304,12 +303,12 @@ def control_cases():
   assert c.row(6)[1]!=' ' and all(c.row(y)[1]==' ' for y in (8,10,12)),c.text()
   c.press('select');assert '1/2' in c.row(4)
   # B leaves for the browser on the fourth page.
-  c.press('b');c.tick(20);assert c.get('selected_test')==SLOWDOWN and '4 of 4' in c.row(17),c.text()
+  c.press('b');c.tick(20);assert c.get('selected_test')==c.order.index('Slowdown') and '4 of 4' in c.row(17),c.text()
  finally:c.close()
  # A DMG offers no double speed.
  c=Bench(cgb=False)
  try:
-  c.go(SLOWDOWN);c.preset(1);c.press('down');c.press('down');c.press('right')
+  c.go('Slowdown');c.preset(1);c.press('down');c.press('down');c.press('right')
   assert not c.get('slow_fast') and 'Normal' in c.row(10),c.row(10)
  finally:c.close()
  print('Presets set every row and start nothing, Manual first then Continue keeps a hand-set Load, every row stops at its limits, '
@@ -338,10 +337,10 @@ def cleanup_cases():
     c.cleaned((variant,cgb,'chord'));c.press('a');c.tick(30);assert 'Slowdown' in c.row(4),c.text()
     # Run again and leave by the chord for the test menu.
     c.press('a',after=60);c.leave();c.cleaned((variant,cgb,'menu'))
-    assert c.get('selected_test')==SLOWDOWN and '4 of 4' in c.row(17),c.text()
+    assert c.get('selected_test')==c.order.index('Slowdown') and '4 of 4' in c.row(17),c.text()
     assert not c.p.memory[0xff40]&2 or all(c.p.memory[0xfe00+i*4]==0 for i in range(2)),'Markers left on the browser'
     # Frames stops before passing 999,999: the run ends itself.
-    c.go(SLOWDOWN);c.preset(0);c.press('a',after=10)
+    c.go('Slowdown');c.preset(0);c.press('a',after=10)
     at=c.syms['_slow_frames'];c.p.memory[at:at+3]=[0x70,0x99,0x99]
     for _ in range(120):
      if 'Stopped' in c.row(15):break
@@ -370,9 +369,9 @@ def sameboy_cases():
    try:
     p.tick(600)
     for _ in range(13):
-     if get('selected_test')==SLOWDOWN:break
+     if get('selected_test')==place('mbc5','Slowdown'):break
      p.press('right');p.tick(20)
-    assert get('selected_test')==SLOWDOWN
+    assert get('selected_test')==place('mbc5','Slowdown')
     p.press('a');p.tick(40);assert 'Slowdown presets' in row(4),row(4)
     p.press('a');p.tick(40);assert 'Slowdown' in row(4),row(4)
     for name,value in (('slow_pattern',PATTERNS[pattern]),('slow_load',load//5),('slow_base',extra.get('base',50)//5),('slow_heavy',extra.get('heavy',4)),('slow_light',extra.get('light',4))):put(name,value)

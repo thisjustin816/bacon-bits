@@ -1,6 +1,7 @@
 """Write and verify every SRAM pattern through the cartridge's confirmation UI."""
 from pathlib import Path
 import re,tempfile,shutil
+from cart import place
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
 syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',(ROOT/'build/bacon-bits.noi').read_text(),re.M)}
@@ -21,7 +22,7 @@ with tempfile.TemporaryDirectory() as td:
  def text():return '\n'.join(''.join(chr(t+32).upper() if t<96 else '#' for t in p.memory[0,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
  try:
   p.tick(240,True)
-  for _ in range(6):press('right')
+  for _ in range(place('mbc5','SRAM')):press('right')
   press('a');p.tick(60,True);press('up');press('a');p.tick(60,True);press('right');press('down')
   for _ in range(3):press('left')
   assert get('ram_banks')==1;press('down');press('right');press('right');assert get('ram_pattern')==0

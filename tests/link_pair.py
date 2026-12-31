@@ -15,11 +15,11 @@ from pathlib import Path
 import shutil,sys,tempfile,time
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'vendor/link-sustain/tests'))
-from cart import ROMS,symbols
+from cart import ROMS,place,symbols
 from rom_helpers import configure
 from two_consoles import Pair,FRAME,run_frames,press
 
-LINK_TEST=1
+LINK_TEST=place('mbc5','Link')
 COUNTERS=(('good',4),('crc_errors',4),('seq_errors',4),('data_errors',4),('timeouts',4),('dropouts',4),('first_code',1),('overflow',2),('underrun',2))
 
 def start(rom,d,*,host_cpu=0,peer_cpu=0,test=0,rate=1,link=0,offset=0,setup=None,host_wait=30):

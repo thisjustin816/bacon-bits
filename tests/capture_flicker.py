@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse,re
 from PIL import Image,ImageDraw
+from cart import place
 from libretro import SameBoy
 from media import record
 ROOT=Path(__file__).resolve().parents[1]
@@ -13,7 +14,7 @@ for model in ['Game Boy Color','Game Boy']:
  def press(key):p.press(key);p.tick(50)
  try:
   p.tick(600)
-  for _ in range(10):press('right')
+  for _ in range(place('mbc5','Flicker')):press('right')
   press('a');press('a');shots.append((model,'Layer comparison',p.image.copy()))
   press('select');shots.append((model,'Cadence settings',p.image.copy()));press('a')
   for _ in range(600):

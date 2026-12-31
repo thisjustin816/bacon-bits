@@ -52,7 +52,7 @@ static void audio_front(void) {
  if(tone_hundredths>=10000000UL){end=ui_decimal(value,tone_hundredths/100000UL);*end++='k';*end=0;}
  else{end=ui_decimal(value,tone_hundredths/100u);if(tone_hundredths<100000UL){*end++='.';*end++='0'+tone_hundredths%100u/10u;*end=0;}}
  {uint8_t x=16u-(uint8_t)(end-value);if(x>11u)fill_bkg_rect(11,13,x-11u,1,0);ui_text(x,13,value);}ui_text(17,13,"Hz");preview();
- ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
+ ui_beam(UI_BOTTOM);ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
  ui_corner(tone_voice<2?duties[tone_shape[tone_voice]]:tone_voice==2?wave_names[tone_shape[2]]:tone_shape[3]?"7 bit":"15 bit");
  ui_cell(0,UI_DETAIL,0);ui_pad(2,UI_DETAIL,outputs[tone_output],8);
  ui_text(11,UI_DETAIL,"Level");ui_count(17,UI_DETAIL,tone_level,2);
@@ -65,7 +65,7 @@ static void draw_audio(void) {
  ui_field(1,"Steps",tone_voice==3?"Clocks":tone_fine?"Fine":"Preset",audio_row==1 && tone_voice!=3);
  if(tone_on)ui_value(2,"On fr",tone_on,audio_row==2);else ui_field(2,"On fr","Hold",audio_row==2);
  ui_value(3,"Gap fr",tone_gap,audio_row==3);
- ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
+ ui_beam(UI_BOTTOM);ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
 }
 static void change_audio(int8_t step) {
  uint8_t wave=tone_voice==2;

@@ -20,7 +20,7 @@ stay under 2500, under 4% of a frame.
 from pathlib import Path
 import shutil,sys,tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from cart import ROMS,symbols
+from cart import ROMS,symbols,place
 from link_pair import start,run_frames_paired
 from two_consoles import pyboy_module,run_frames,press
 
@@ -58,7 +58,7 @@ def snapshot_cost(rom):
    raise AssertionError(('never reached',hex(pc)))
   try:
    run_frames(p,240)
-   while get('selected_test')!=1:press(p,'right')
+   while get('selected_test')!=place('mbc5','Link'):press(p,'right')
    press(p,'a',after=60);press(p,'a',after=60);press(p,'left')
    assert not get('host')
    # The peer waits alone; 120 frames without a packet open its first failure.
@@ -102,7 +102,9 @@ def main():
    for key in ('right','left','right','right','left','left'):pair.press(PEER,key);run_frames_paired(pair,15)
    shown[0]=0
    after_views=snapshot()
-   pair.press(PEER,'b');run_frames_paired(pair,30)
+   # The first B holds the picture and the second stops the test.
+   for _ in range(2):pair.press(PEER,'b');run_frames_paired(pair,15)
+   run_frames_paired(pair,15)
    stopped=(get('running'),snapshot())
   finally:pair.close()
  print('waited',waited,'flowing',flowing,'recovered',recovered,'code',code)

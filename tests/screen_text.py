@@ -20,14 +20,14 @@ def run(cgb):
  c=Cart(args.rom,cgb)
  try:
   # Every Select page of the settings screens reached through presets.
-  settings_pages(c,3,2,2);settings_pages(c,5,1,2);settings_pages(c,6,2,2);settings_pages(c,7,1,2);settings_pages(c,10,1,4);settings_pages(c,11,1,2);settings_pages(c,12,3,2)
+  settings_pages(c,'Audio',2,2);settings_pages(c,'Display',1,2);settings_pages(c,'SRAM',2,2);settings_pages(c,'Burn in',1,2);settings_pages(c,'Flicker',1,4);settings_pages(c,'Printer',1,2);settings_pages(c,'Slowdown',3,2)
   # Flicker: the speed unit sits on the Speed row.
-  c.go(10);c.preset(1);c.press('select');c.press('select')
+  c.go('Flicker');c.preset(1);c.press('select');c.press('select')
   speed=[y for y in range(18) if c.row(y)[2:7]=='Speed']
   assert speed and 'px/' in c.row(speed[0])[13:19],('Speed unit off its row',c.text())
   c.press('b');c.tick(30)
   # Buttons timing: separated rows and one readable footer.
-  c.go(4);c.preset(3);rows_separated(c,'buttons timing')
+  c.go('Buttons');c.preset(3);rows_separated(c,'buttons timing')
   assert c.row(15).strip('# ')=='Taps up to 1 fr',c.row(15)
   # Both count pages name each button from a table: as labels on 2/4 and as
   # the value on 3/4. Right steps through all eight names on both pages.
@@ -36,7 +36,7 @@ def run(cgb):
    for _ in range(8):rows_separated(c,('buttons',page,c.get('button_pick')));c.press('right')
   c.leave()
   # Link: every detail page, and a minutes:seconds timer at the right edge.
-  c.go(1);c.press('a');c.tick(60);c.press('a');c.tick(60);c.press('start');c.tick(130)
+  c.go('Link');c.press('a');c.tick(60);c.press('a');c.tick(60);c.press('start');c.tick(130)
   # An empty record shows one sentence instead of rows.
   sentences=('No failure yet','No packet rejected','None over 75%')
   for page,views in enumerate((8,4,5)):
@@ -51,14 +51,14 @@ def run(cgb):
   c.press('b');c.tick(10);c.press('start');c.tick(30);c.leave()
   if cgb:
    # Infrared: switching from Transmit back to Receive leaves no old letters.
-   c.go(9);c.preset(4);c.press('a');c.tick(400);assert c.get('ir_bursts',2)>9
+   c.go('Infrared');c.preset(4);c.press('a');c.tick(400);assert c.get('ir_bursts',2)>9
    c.press('a');c.press('left')
    assert c.row(7)[11:18]=='Receive' and not c.row(7)[18].isalpha(),('Stale mode text',c.row(7))
    assert c.row(10)[10:19]==' Edges   ',('Stale counter label',c.row(10))
    assert c.row(12)[10:19]==' 0       ',('Stale counter digits',c.row(12))
    c.press('b')
   # Audio: the highest pulse frequency keeps a space before its unit.
-  c.go(3);c.preset(2);assert c.get('audio_row')==1
+  c.go('Audio');c.preset(2);assert c.get('audio_row')==1
   for _ in range(12):c.press('right')
   assert c.get('tone_index')==33,c.get('tone_index')
   assert c.row(13)[16:19]==' Hz',('Frequency runs into its unit',c.row(13))
@@ -68,7 +68,7 @@ def run(cgb):
 def clock():
  c=Cart(args.mbc3)
  try:
-  c.go(2);c.preset(1)
+  c.go('Clock');c.preset(1)
   for _ in range(3):c.press('select')
   line=c.row(8);assert c.get('rtc_latch_errors',2)==0
   assert line[10:19].strip()=='0',('Clock change count is not the stored zero',line)

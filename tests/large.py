@@ -6,7 +6,7 @@ number, not from the generator that filled the ROM.
 """
 from pathlib import Path
 import shutil,sys,tempfile
-from cart import CARDS,Cart,ROMS
+from cart import Cart,ROMS,place
 SIZE=0x4000
 BANKS={'mbc3_2m':128,'mbc5_8m':512}
 SPACE={'mbc3_2m':'2 MiB, 128 banks','mbc5_8m':'8 MiB, 512 banks'}
@@ -23,7 +23,7 @@ class Large(Cart):
   self.hold_=tempfile.TemporaryDirectory();path=ROMS[variant]
   if image is not None:
    path=Path(self.hold_.name)/'fake.gbc';path.write_bytes(image);shutil.copy(ROMS[variant].with_suffix('.noi'),path.with_suffix('.noi'))
-  super().__init__(path,cgb);self.variant=variant;self.banks=BANKS[variant];self.go(14)
+  super().__init__(path,cgb,variant=variant);self.variant=variant;self.banks=BANKS[variant];self.go('Big ROM')
   self.press('a');assert 'Big ROM' in self.row(4) and SPACE[variant] in self.row(17),self.text()
  def field(self,n):return self.row(6+2*n)[11:19].strip()
  def run(self,limit):
@@ -78,7 +78,7 @@ def controls(variant):
   c.press('a',after=80);assert c.field(3)=='Reading' and 'B: stop' in c.row(15),c.text()
   c.p.button_press('b');c.tick(8);c.p.button_release('b');c.tick(1);c.p.button_press('b');c.tick(8);c.p.button_release('b');c.tick(30)
   assert c.field(3)=='Stopped' and c.first()[3]=='None found yet',c.text()
-  c.press('b');c.tick(60);assert '4 of 4' in c.row(17) and c.get('selected_test')==14,c.text()
+  c.press('b');c.tick(60);assert '4 of 4' in c.row(17) and c.get('selected_test')==place(variant,'Big ROM'),c.text()
  finally:c.done()
 
 def all_data(variant,cgb=True):

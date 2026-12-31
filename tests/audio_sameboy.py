@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse,re,json
 import numpy as np
 from audio_navigation import select_row,lower_index
+from cart import place
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1]
 a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);args=a.parse_args()
@@ -21,7 +22,7 @@ def capture(frames=30):
  return data
 checks=0
 try:
- p.tick(600);p.press('right');p.press('right');p.press('right');p.press('a');p.tick(60);p.press('up');p.press('a');p.tick(60)
+ p.tick(600);[p.press('right') for _ in range(place('mbc5','Audio'))];p.press('a');p.tick(60);p.press('up');p.press('a');p.tick(60)
  assert ' 64.0 HZ' in text(),text();assert not get('tone_playing')
  p.press('a')
  for voice in range(4):

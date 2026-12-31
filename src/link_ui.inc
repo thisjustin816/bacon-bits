@@ -1,5 +1,5 @@
 /* Included in the link engine's bank so serial state stays directly accessible. */
-static uint8_t link_detail,link_view=255;
+static uint8_t link_detail,link_view=255,link_named,link_asked;
 /* A reading counts once two frames agree. A hand lands the return chord's
    buttons a frame or so apart, and a bouncing contact reads released for a
    frame; either would otherwise act on one button alone, and Start starts
@@ -15,6 +15,21 @@ const char *masked_text(uint8_t step);
 static void link_body(void) {
  uint8_t y;ui_cover();for(y=UI_TOP;y<=UI_BOTTOM;++y){fill_bkg_rect(0,y,20,1,0);if(running)service();}
  {char count[4]={(char)('1'+page),'/','3',0};ui_frame(UI_BOTTOM,"Link",count);}
+ link_named=255;
+}
+/* The title says whether the readings still move, so that a photo can't pass a
+   held or stopped screen off as a live one. The other console fails two seconds
+   after this one stops, so a held screen asks for both photos first. */
+static void link_title(void) {
+ static const char *const titles[]={"Link","Link held","Link stopped"};
+ uint8_t state=!running?2u:frozen?1u:0u,end;
+ if(state==link_named)return;
+ link_named=state;end=3u+strlen(titles[state]);
+ ui_text(2,UI_TOP,titles[state]);ui_cell(end-1u,UI_TOP,0);if(end<14u)fill_bkg_rect(end,UI_TOP,14u-end,1,UI_CHROME);
+}
+/* B does nothing in the setup, so both of its pages say how to leave. */
+static void link_setup(void) {
+ link_cpu_page=cursor>=ROW_CPU;ui_screen("Link setup",link_cpu_page?"2/2":"1/2");ui_line(UI_DETAIL,"Hold A+B+Sel+Start");
 }
 /* Both Game Boys on page one show the last shared step the two consoles
    checked and agreed on, so a marker moves only when a step is accepted.
@@ -127,14 +142,22 @@ static const char *link_status_shown;
 static void link_status(const char *text) {if(text!=link_status_shown){ui_status(text);link_status_shown=text;}}
 void draw(void) {
  char value[14];uint16_t ov,un;uint8_t fresh=link_view!=page;
- if(fresh){link_status_shown=0;link_marks_hide();link_body();link_view=page;ui_scene_redraw();}
+ if(fresh){link_status_shown=0;link_marks_hide();link_body();link_asked=0;link_view=page;ui_scene_redraw();}
+ link_title();
+ if(running)service();
  if(page==0 && !link_detail){
   /* The cable's squares move over nine columns of the picture's top two rows. */
   if(fresh){ui_scene(2,(uint8_t)good);ui_text(1,13,host?"Host":"Peer");ui_text(14,13,host?"Peer":"Host");}
   else ui_scene_part((uint8_t)good,4,0,9,2);
   if(running)service();
   ui_count(6,9,good,8);
-  link_status(failed()?failures[first_code]:!good?host?"Waiting for peer":"Waiting for host":"Packets accepted");
+  /* Between the drawn consoles, so that the reason for a failure stays in view.
+     Written only when it changes: each redraw takes its time from the traffic. */
+  if((running && frozen)!=link_asked){
+   link_asked=!link_asked;ui_pad(6,11,link_asked?"Photo":"",5);ui_pad(6,12,link_asked?"both":"",5);ui_pad(6,13,link_asked?"first":"",5);
+  }
+  if(running)service();
+  link_status(failed()?failures[first_code]:!good && !running?"Stopped":!good?host?"Waiting for peer":"Waiting for host":"Packets accepted");
  }else if(page==0 && link_detail>=4)link_snapshot();
  else if(page==0){
   if(link_detail==1){ui_value(0,"Good",good,0);if(running)service();ui_value(1,"CRC",crc_errors,0);if(running)service();ui_value(2,"Sequence",seq_errors,0);if(running)service();ui_value(3,"Payload",data_errors,0);}
@@ -155,9 +178,9 @@ void draw(void) {
  if(running)service();
  if(!page && link_detail>=4)link_status(link_snap_status[link_detail-4u]);
  else if(page==2 && link_detail==3)link_status("Last over 75%");
- else if(page || link_detail)link_status(failed()?failures[first_code]:!profile && page==1?"Sustain profile":"Detailed view");
+ else if(page || link_detail)link_status(failed()?failures[first_code]:running && frozen?"Photo both first":!profile && page==1?"Sustain profile":"Detailed view");
  {char *end=link_time(value,elapsed_seconds);uint8_t x=19u-(uint8_t)(end-value);
-  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good?"Wait":profile && mark_overdue?"Stalled":elapsed_seconds>=PASS_SECONDS?"Pass":running?(frozen?"Held":"Running"):"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
+  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good && running?"Wait":profile && mark_overdue?"Stalled":elapsed_seconds>=PASS_SECONDS?"Pass":running?"Running":"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
  if(running)service();
 }
 static void link_detail_change(uint8_t pressed) {

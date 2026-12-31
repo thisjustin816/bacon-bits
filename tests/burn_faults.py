@@ -3,7 +3,7 @@ Stop must turn off the audio that the Output load preset plays."""
 from pathlib import Path
 import re,tempfile
 from pyboy import PyBoy
-from cart import Cart,ROMS
+from cart import ROMS,Cart,place
 ROOT=Path(__file__).resolve().parents[1]
 syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',(ROOT/'build/bacon-bits.noi').read_text(),re.M)}
 with tempfile.TemporaryDirectory() as td:
@@ -13,8 +13,8 @@ with tempfile.TemporaryDirectory() as td:
  def press(k):p.button_press(k);p.tick(8,True);p.button_release(k);p.tick(16,True)
  try:
   p.tick(240,True)
-  for _ in range(7):press('right')
-  assert get('selected_test')==7
+  for _ in range(place('mbc5','Burn in')):press('right')
+  assert get('selected_test')==place('mbc5','Burn in')
   press('a');p.tick(60,True);press('up');press('a');p.tick(60,True);press('down');press('right') # high load
   press('down');press('right') # CGB double speed
   press('down');press('right') # continue on failure
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as td:
 for variant,rom in ROMS.items():
  c=Cart(rom,sound=True)
  try:
-  c.go(7);c.preset(3);c.press('a');c.tick(60)
+  c.go('Burn in');c.preset(3);c.press('a');c.tick(60)
   assert c.get('burn_running') and c.p.memory[0xff26]&0x81==0x81,(variant,'Output load is not playing pulse 1',hex(c.p.memory[0xff26]))
   c.press('b');assert not c.get('burn_running') and not c.p.memory[0xff26]&0x80,(variant,'APU left on after Burn In stopped',hex(c.p.memory[0xff26]))
  finally:c.close()

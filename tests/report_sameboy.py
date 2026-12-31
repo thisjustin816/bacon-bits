@@ -1,7 +1,7 @@
 """Cart report on SameBoy's own mappers and clock, on Color and monochrome."""
 from pathlib import Path
 import argparse,ctypes,random
-from cart import REPORT,ROMS,base,symbols
+from cart import place,ROMS,base,symbols
 from libretro import SameBoy
 a=argparse.ArgumentParser();a.add_argument('--core',type=Path,required=True);args=a.parse_args()
 SIZE={'mbc5':64,'mbc3':32,'sram128':128}
@@ -20,8 +20,8 @@ for release,rom in ROMS.items():
    save=p.lib.retro_get_memory_data(0);count=SIZE[variant]*1024;assert size(0)==count,(variant,size(0))
    data=random.Random(3).randbytes(count);ctypes.memmove(save,data,count)
    p.tick(600)
-   for _ in range(REPORT[variant]):p.press('right');p.tick(20)
-   assert p.read(syms['_selected_test'])[0]==REPORT[variant]
+   for _ in range(place(variant,'Report')):p.press('right');p.tick(20)
+   assert p.read(syms['_selected_test'])[0]==place(variant,'Report')
    p.press('a');until('A: read save RAM');assert '8/8 good' in row(6) and ('Similar' if release==variant else 'None') in row(8),(row(6),row(8))
    p.press('a');p.tick(20);p.press('down');p.press('a');until('Nothing written')
    assert row(10)[11:19].strip()==f'All {SIZE[variant]}K',row(10)

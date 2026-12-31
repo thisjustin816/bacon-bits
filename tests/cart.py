@@ -1,14 +1,19 @@
 """Shared PyBoy driver for suites that navigate the cartridge by its symbols."""
 from pathlib import Path
-import re,shutil,tempfile
+import re,shutil,sys,tempfile
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
+from cards import CARDS
 ROMS={'mbc5':ROOT/'build/bacon-bits.gbc','mbc3':ROOT/'build/mbc3/bacon-bits.gbc','sram128':ROOT/'build/mbc5-sram128/bacon-bits.gbc','mbc3_2m':ROOT/'build/mbc3-2m/bacon-bits.gbc','mbc5_8m':ROOT/'build/mbc5-8m/bacon-bits.gbc'}
 
-# Every release's cards in browser order; the 128 KB one has no motor or clock, so Report takes that card.
-# The two large releases add Big ROM at the end.
-CARDS={'mbc5':14,'mbc3':14,'sram128':13,'mbc3_2m':15,'mbc5_8m':15}
-REPORT={'mbc5':13,'mbc3':13,'sram128':2,'mbc3_2m':13,'mbc5_8m':13}
+# Each release's cards in browser order, and the place of one in it.
+ORDER={'mbc5':CARDS['mbc5'],'mbc3':CARDS['mbc3'],'sram128':CARDS['sram128'],'mbc3_2m':CARDS['mbc3_large'],'mbc5_8m':CARDS['mbc5_large']}
+def place(variant,name):return ORDER[variant].index(name)
+def variant_of(rom):
+ """The release a ROM belongs to, by its header's cartridge type and its size."""
+ data=Path(rom).read_bytes();small={0x10:'mbc3',0x1b:'sram128'}.get(data[0x147],'mbc5')
+ return next((large for large,name in BASE.items() if name==small and len(data)>0x20000),small)
 
 # The release each large build adds its test data to.
 BASE={'mbc3_2m':'mbc3','mbc5_8m':'mbc5'}
@@ -19,8 +24,8 @@ def symbols(rom):
 
 class Cart:
  """One fresh PyBoy instance on a private copy of the ROM, booted to the browser."""
- def __init__(self,rom,cgb=True,sound=False):
-  self.rom=Path(rom);self.syms=symbols(rom);self.folder=tempfile.TemporaryDirectory()
+ def __init__(self,rom,cgb=True,sound=False,variant=None):
+  self.rom=Path(rom);self.order=ORDER[variant or variant_of(rom)];self.syms=symbols(rom);self.folder=tempfile.TemporaryDirectory()
   path=Path(self.folder.name)/'cart.gbc';shutil.copy(self.rom,path)
   self.p=PyBoy(str(path),window='null',sound_emulated=sound,cgb=cgb);self.p.set_emulation_speed(0);self.p.tick(240,True)
  def get(self,name,size=1):
@@ -34,11 +39,13 @@ class Cart:
  def tiles(self,y):return list(self.p.memory[0,0x9800+y*32:0x9814+y*32])
  def row(self,y):return ''.join(chr(t+32) if t<96 else '#' for t in self.p.memory[0,0x9800+y*32:0x9814+y*32])
  def text(self):return '\n'.join(self.row(y) for y in range(18))
- def go(self,test):
+ def go(self,name):
+  """Move to a card by its label."""
+  test=self.order.index(name)
   for _ in range(15):
    if self.get('selected_test')==test:return
    self.press('right')
-  raise AssertionError(('Browser never reached test',test))
+  raise AssertionError(('Browser never reached',name))
  def preset(self,choice):
   """Open the selected test and pick preset 1-4; 0 keeps the current settings."""
   self.press('a');assert 'presets' in self.row(4),self.text()

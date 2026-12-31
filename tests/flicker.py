@@ -1,6 +1,7 @@
 """Measure raw LCD phases, motion, pause/step and cleanup on both releases."""
 from pathlib import Path
 import argparse,ctypes,re,shutil,tempfile,json,hashlib,collections,itertools
+from cart import place,variant_of
 from pyboy import PyBoy
 from PIL import Image,ImageDraw
 from libretro import SameBoy
@@ -56,9 +57,9 @@ for variant in ['', 'mbc3']:
     p.hook_register(0,syms['_refresh_OAM'],dma_hook,None)
    try:
     tick(600)
-    for _ in range(10):press('right')
-    assert get('selected_test')==10;shots.append((cgb,'Menu',image()))
-    press('a');assert 'Flicker presets' in text();press('a');assert 'Flicker' in text() and not get('flicker_running')
+    for _ in range(place(variant_of(rom),'Flicker')):press('right')
+    assert get('selected_test')==place(variant_of(rom),'Flicker');shots.append((cgb,'Menu',image()))
+    press('a');assert 'Flicker presets' in text(),text();press('a');assert 'Flicker' in text() and not get('flicker_running')
     shots.append((cgb,'Preview',image()))
     # Public controls change all three configuration pages, then Continue keeps them.
     press('select');press('right');assert get('flicker_a')==2
@@ -146,11 +147,11 @@ for variant in ['', 'mbc3']:
     start();hold(['a','b','select','start']);tick(80);hold([]);tick(30)
     assert 'Continue' in text() and not get('flicker_ready');press('b');assert 'Flicker' in text()
     hold(['a','b','select','start']);tick(80);hold([]);tick(60);assert 'Test menu' in text(),('Missing second modal',text());press('down');press('a');tick(60)
-    assert get('selected_test')==10 and not get('flicker_running')
+    assert get('selected_test')==place(variant_of(rom),'Flicker') and not get('flicker_running')
     assert all(read(0xfe00+i*4)==b'\x00' for i in range(40)),'Stale actor sprites'
     if not args.core:assert p.memory[0xff40]&8==0 and p.memory[0xff42]==p.memory[0xff43]==0
     # Re-entering restores the canonical font before the preset list.
-    press('a');assert 'Flicker presets' in text();press('b')
+    press('a');assert 'Flicker presets' in text(),text();press('b')
     if not args.core:assert dma and all(144<=ly<=151 and mode==1 for ly,mode in dma),('OAM DMA outside VBlank',collections.Counter(dma))
     results.append(f'{variant or "mbc5"}-{"cgb" if cgb else "dmg"}')
    except Exception:

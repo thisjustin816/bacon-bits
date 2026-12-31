@@ -4,14 +4,20 @@ Loading any ROM onto a flash cartridge can erase the save that is in the
 cartridge. Read [what loading a ROM does to a save](#before-you-load-a-rom)
 first.
 
-A opens a browser card. The third card shows which release is running: Rumble
-on MBC5, Clock on MBC3 or Report on MBC5 128K SRAM. The two large ROMs also
-have Big ROM on the last page. Settings use Up/Down to select a field,
-Left/Right to change it, and Select to change pages. Changing a setting
-rewrites it in place; a new screen appears once it is fully drawn. A starts an
-activity; B stops it or returns. Presets configure a test without starting it.
-Continue preserves custom settings. A confirmation starts on No. Outside Link,
-holding Left or Right on a number keeps changing it, slowly and then quickly.
+A or Start opens a browser card. The bottom line of the menu shows the version
+and the page. Photograph it along with any result. The fourth card
+shows which release is running: Rumble on MBC5, Clock on MBC3 or Audio on MBC5
+128K SRAM. The two large ROMs also have Big ROM on the last page. Settings use
+Up/Down to select a field, Left/Right to change it, and Select to change pages.
+Changing a setting rewrites it in place; a new screen appears once it is fully
+drawn. A starts an activity; B stops it or returns. Presets configure a test
+without starting it. Continue preserves custom settings, which last until the
+console is switched off. Outside Link, holding Left or Right on a number keeps
+changing it, slowly and then quickly.
+
+A question starts on No. Up or Down moves to Yes. A and Start then answer only
+after both have been released and one of them is pressed again, so a stuck
+button can't confirm anything.
 
 Each test page is a box. Its title and page count sit in the top border, and
 what the test is doing, such as Stopped or Running, sits in the bottom border.
@@ -19,14 +25,28 @@ A line under the box adds one more reading, or on Buttons' count and timing page
 
 Platform, Link, Rumble, Buttons, Flicker and Slowdown use A+B+Start+Select
 to open a return dialog. Continue is selected first; Test menu returns to the browser.
-Stop Link or Rumble before opening it. Buttons requires the chord to be held
+The chord stops a running test first. Buttons requires it to be held
 for at least 60 frames so each of its buttons can be tested separately.
+
+### With a broken button
+
+Every test can also be left with the D-pad alone: press Up, Up, Down, Down,
+Left, Right, Left, Right, with less than two seconds between presses. It opens
+the return dialog where the test has one, and otherwise returns to the browser.
+The presses still do what they normally do on that screen, so a setting or the
+view can change on the way. The Buttons page counts them like any other press.
+
+A stuck button counts as released once it has been held for a second across a
+change of screen, until it comes up. Start does what A does on the menu, in
+lists and in questions, so either one is enough. Open Buttons to see which
+button is stuck or dead: its live page always shows what the console reads.
 
 ## Platform
 
 The chip diagram shows the thirteen captured probe results. Filled ports
 passed; a crossed port failed. The summary reports hardware class and any
-matching emulator signature. A or Select opens the evidence.
+matching emulator signature. 0 found means that no sign of an emulator was seen,
+which is what a console should show. A or Select opens the evidence.
 
 Left/Right chooses a probe. A switches between failed probes and all thirteen.
 Select switches to name evidence, and B returns to the diagram. Each probe
@@ -46,7 +66,7 @@ These register signatures do not guarantee host identity.
 Five profiles cover sustained packets, scene waits, unequal CPU load, shared
 state, and combined stress. Settings select host/peer, profile, pacing, wire
 clock, CPU speed, and lines masked each frame. Fast wire clock and double CPU
-speed require CGB hardware.
+speed require CGB hardware, and an original Game Boy isn't offered them.
 
 Link opens on four presets, each setting everything but the role, which each
 console still picks. Soak runs All load in 4-byte bursts on the normal wire,
@@ -69,10 +89,14 @@ run fails; the test's own work already spaces bytes a few milliseconds apart,
 so Idle alone rarely does. The timing page's last view shows the wire's bit
 rate on the host.
 
-Start begins the test. B stops it; Start then returns to settings. Left/Right
-changes between the traffic, shared-state and timing pages. A or Up/Down
-changes the detail page. Select holds or resumes the displayed results while
-the test continues. Link takes a button reading once two frames
+A or Start begins the test, and Select turns the settings page. While it runs,
+B holds the picture: the top border reads Link held and the page says Photo both
+first. The test keeps running underneath, so the other console sees nothing
+wrong. B again stops the test, and the border reads Link stopped; Start then
+returns to settings. The line under the box keeps the result in every state.
+Select also holds the picture, and resumes a held one. Left/Right changes
+between the traffic, shared-state and timing pages. A or Up/Down changes the
+detail page. Link takes a button reading once two frames
 agree, so a return chord whose buttons land a frame apart opens the dialog
 instead of acting on Start alone. The chord stops a running test first.
 
@@ -119,7 +143,7 @@ is not a failure; the first packet ends the wait, starts the run clock at 0:00
 and starts the time of the first reply. Stalled in place of Running or Pass
 means that packets arrive but no step has been accepted for ten seconds.
 
-Read both verdicts before stopping either console. An end can't tell a stopped
+Hold both consoles, photograph both, and only then stop them. An end can't tell a stopped
 partner from an unplugged cable, so the one left running reports No sync or
 CRC/frame and Fail, also after a Pass. Role or test means that the packets come
 from an end with the same role, or from one that runs Sustain while this one
@@ -139,6 +163,8 @@ preset modes. In the pattern editor, Left/Right chooses a bit and A flips it.
 Up/Down changes bit length; in preset mode it chooses among ten presets.
 A imports a preset into the editable pattern.
 
+The pattern, sweeps and timing are kept until the console is switched off.
+
 Hold Select to see timing settings. Select+A switches frame/millisecond units;
 Select+B changes prespin. Select+Up/Down changes burst length, and
 Select+Right/Left changes the gap. A zero burst length runs continuously;
@@ -153,8 +179,12 @@ is commanded off on return. Its physical response requires observation.
 
 ## Clock (MBC3)
 
+Halt check and Day rollover overwrite 16 bytes of save memory, at offset 8,176
+of its first 8 KiB bank, and those bytes stay changed. A game that keeps data
+there can lose its save. Both ask first. Back up the save before running them.
+
 Presets cover live observation, a held latch, temporary halt, and day rollover.
-Live and latch tests leave clock registers unchanged. Select opens mode,
+Live and latch tests leave clock registers and save memory unchanged. Select opens mode,
 observation window, seed day/time, halt, and carry settings. The window is
 1-120 seconds; seed fields cover the RTC's complete documented ranges.
 
@@ -172,9 +202,10 @@ latch was held; in Halt mode, reads that moved while the clock was halted.
 Before a clock-changing test, the ROM saves a recovery record. Stopping or
 returning restores the saved clock with elapsed software time added, unless
 the original clock was halted. This has whole-second resolution. A power cut
-leaves a recovery prompt on the next visit. Confirming it restores the saved
-snapshot; elapsed time during that interruption is unknown. No retains the
-record and returns without changing the clock.
+leaves a recovery prompt on the next visit. Yes restores the saved
+snapshot; elapsed time during that interruption is unknown. No keeps the
+record and opens Live, which writes nothing. The settings show Restore Pending
+until the clock is restored, and the tests that change it ask again first.
 
 Invalid RTC reads remain read-only. This test does not establish oscillator
 accuracy or battery retention.
@@ -229,10 +260,11 @@ page, units and counters as they were. On the count and timing pages the D-pad
 also moves the selection, and those presses count as D-pad tests too; check
 the D-pad on the live or diagonal page.
 
-To leave, hold A+B+Select+Start for about a second. The live page says so in
-the bottom border. The count and timing pages show a hint line under the box that
-cycles through Select: next page, Start: zero counts and Hold A+B+Sel+Start,
-starting from the first each time the page opens. The diagonals page uses that
+To leave, hold A+B+Select+Start for about a second, or use the D-pad: Up, Up,
+Down, Down, Left, Right, Left, Right. The live page shows both in turn in the
+bottom border. The count and timing pages show a hint line under the box that
+cycles through Select: next page, Start: zero counts, Hold A+B+Sel+Start and
+the D-pad way out, starting from the first each time the page opens. The diagonals page uses that
 line for its Opposites reading, so it has no hint.
 
 The D-pad diagram marks the current corner. Each of the four corners has an
@@ -254,8 +286,7 @@ flicker phase lasts exactly the set number of frames. A opens the full LCD
 pattern, Left/Right changes patterns, Select inverts, and B restores settings.
 
 The ramp covers all 32 component levels within 128 vertical pixels. Monochrome
-hardware shows its four shades. There, White and Black are as named, Gray is
-light gray, and Red, Green and Blue are all dark gray. Test patterns use the
+hardware shows its four shades and offers White, Black and Gray. Test patterns use the
 complete LCD so the interface does not obscure pixels being checked.
 
 ## Flicker
@@ -306,9 +337,14 @@ require viewing the output with the relevant display or blending setting.
 
 ## SRAM
 
+Every test here except Verify erases the save in the cartridge, and nothing in
+the ROM can bring it back. Back up the save first.
+
 Presets cover a power cycle, a 32 KiB bank check, walking bits, and retention
-intervals. Verify starts read-only. Write and Cycle require confirmation and
-erase the selected test banks. Choose 1/2/4 banks in any release, 8 in either
+intervals. The first only reads. The other three erase, and the note under each
+says so. Verify starts read-only. Write and Cycle require confirmation and
+erase the selected banks. Retention at its own settings reads the memory 100
+times and takes more than an hour; Pass 3/100 shows how far it is. Choose 1/2/4 banks in any release, 8 in either
 MBC5 release or 16 in MBC5 128K SRAM, eight patterns, a seed, 1/10/100/continuous
 passes, and a 0-30-second pause.
 The 32 KiB bank preset suits the insideGadgets RGB cartridge; its actual FRAM
@@ -327,17 +363,22 @@ once done, red for the bank in use, and crossed for the first bank that failed.
 Bank 0's final 32 bytes are reserved. Sixteen hold the last completed pattern
 configuration; the other sixteen hold RTC recovery. A power-cycle Verify uses
 the checked pattern record. It can pass only after the ROM has started again
-since the record was written. Until then a good record reads No cycle, with
-Turn off and on in the bottom border, however often SRAM is opened. The ROM sees
+since the record was written, and then reads After a restart in the bottom
+border. Until then a good record reads No cycle, with Turn off and on in the
+border, however often SRAM is opened. A Pass without After a restart comes from
+Write or Cycle: the bytes read back while the console stayed on. The ROM sees
 only that it started. A reset, or a flash cartridge that loads the ROM again,
 looks the same to it as a power-off, and so does power that was gone for only a
 moment. For a battery check, switch the console off and leave it off for as
 long as the save should last. A flash cartridge's menu may put the save back
 from its memory card, and Pass then says nothing about the battery either.
-Missing or invalid records report Unknown. Sixteen banks cover 131,040 pattern
+Missing or invalid records report Unknown, with Write first in the border.
+Sixteen banks cover 131,040 pattern
 bytes; eight cover 65,504; four cover 32,736. The pause falls between passes,
 not after the last one. Stopping a test reports Stopped, or Unknown when it
-left no complete record, and never Pass. Emulator saved-file persistence does
+left no complete record, and never Pass. Part erased in the border means that
+the stop came after some of the save was already gone. The second page lists
+the first failure, or None. Emulator saved-file persistence does
 not establish physical battery retention.
 
 ## Burn In
@@ -350,26 +391,28 @@ hours from 100), completed
 cycles, error count, and the ROM bank being checked.
 
 Burn In compares CRC-16 checksums across all eight ROM banks and writes/reads
-256 bytes of scratch RAM. The CRC table and cartridge global checksum are
-excluded from those CRCs. The scratch check does not test all work RAM. Audio
+256 bytes of work RAM. The CRC table and cartridge global checksum are
+excluded from those CRCs. The other bytes of work RAM aren't tested. Audio
 and rumble pulses, or a read-only RTC watch in MBC3, are optional and start
-off. SRAM verification is read-only and reports a missing test record. Once
+off. SRAM verification is read-only. The SRAM watch preset doesn't start
+without a record from SRAM, and says Write SRAM first. Once
 the record has been read, losing or changing it counts as an SRAM failure. The
 first failure remains available while later cycles continue. The summary reads
 Partial until all eight ROM banks have been checked once, and No error after
 that. At Light, one pass over the ROM takes longer than the one-minute
-setting. A ROM CRC failure identifies a complete bank. SRAM and scratch faults
+setting. A ROM CRC failure identifies a complete bank. SRAM and work RAM faults
 include a byte offset. An invalid RTC read records the register, its limit,
 and its value.
 
-Rumble f sets how many frames the motor runs at the start of each second,
+Motor fr sets how many frames the motor runs at the start of each second,
 from 0 to 6. The pulse is timed from VBlank, so it keeps its length at every
 load. MBC5 128K SRAM has no motor, so that row reads None there. The MBC3 RTC
 watch reads the clock every 64 frames.
 
 B stops and switches outputs off. Select opens first-failure details, or a
 summary of cycles and seconds when nothing failed.
-Start from stopped results returns to settings. Elapsed time follows VBlank
+Finished means that the set time ran out, and Stopped that B ended the run. A
+or Start then returns to settings. Elapsed time follows VBlank
 at either CPU speed.
 
 ## Cart LED (MBC5)
@@ -384,8 +427,8 @@ The stopped page shows configured RGB values. During output, the lamp and
 values preview the last command. Command sent means a write occurred. There is
 no LED readback, so
 appearance, brightness, and hardware support require observation.
-The MBC3 release disables this page's output because its RTC uses the same
-address range.
+Primary colors shows R, G, B in turn. The MBC3 releases leave this test out,
+because the same writes control their clock.
 
 ## Infrared (CGB)
 
@@ -543,7 +586,7 @@ neither goes past 2. The VBlank handler draws the readings before it counts,
 so they trail the counts by one frame, and shows each with all its digits so
 that drawing them always costs the same.
 
-B stops the run and shows Share, Lag fr divided by Frames to 0.1%, with Max.
+B or Up stops the run and shows Share, Lag fr divided by Frames to 0.1%, with Max.
 B again returns to the browser, and Start returns to settings. The return
 chord stops a run before the dialog opens. A run stops by itself before Frames
 passes 999,999, about 4 hours 39 minutes.

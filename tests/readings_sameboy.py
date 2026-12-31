@@ -4,7 +4,7 @@ Boy, and Continue in the return dialog must stay in the test."""
 from pathlib import Path
 import argparse,concurrent.futures
 import numpy as np
-from cart import ROOT,symbols
+from cart import ROOT,place,symbols
 from libretro import SameBoy
 a=argparse.ArgumentParser();a.add_argument('--core',type=Path,required=True);a.add_argument('--build',type=Path,default=ROOT/'build');args=a.parse_args()
 ROM=args.build/'bacon-bits.gbc'
@@ -18,7 +18,7 @@ def wave(model,index):
   return np.std(np.frombuffer(b''.join(p.samples),dtype=np.int16).astype(float))
  try:
   p.tick(600)
-  for _ in range(3):p.press('right')
+  for _ in range(place('mbc5','Audio')):p.press('right')
   p.press('a');p.press('a');p.tick(30)      # Low end: sine at full level
   for _ in range(index):tap('right')
   assert get('tone_index')==index;p.press('a');tap('down');shape=bytes(p.read(0xff30,16));assert loud()>1
@@ -39,7 +39,7 @@ def back(model,_):
  syms=symbols(ROM);p=SameBoy(args.core,ROM,model=model);get=lambda n:p.read(syms['_'+n])[0]
  try:
   p.tick(300)
-  while get('selected_test')!=10:p.press('right')
+  while get('selected_test')!=place('mbc5','Flicker'):p.press('right')
   p.press('a');p.tick(40);p.press('a');p.tick(40)
   for n in range(60):
    p.press('a');p.tick(100+n%7);assert get('flicker_running')

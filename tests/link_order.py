@@ -37,7 +37,7 @@ class Queue:
 def main():
  cart=Cart(ROMS['mbc5']);fired=0
  try:
-  cart.press('right');cart.press('a',after=60);cart.press('a',after=60);cart.press('start')
+  cart.go('Link');cart.press('a',after=60);cart.press('a',after=60);cart.press('start')
   queue=Queue(cart);assert queue.m[queue.at['running']]==1,'The test did not start'
   bank=cart.syms['_refill']>>16;entry=cart.syms['_refill']&0xffff
   where=points(cart.syms);assert len(where)>5,('refill not found in the listing',where)

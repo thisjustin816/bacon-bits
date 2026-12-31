@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse,json,shutil,sys,tempfile
 from PIL import ImageDraw
+from cart import ORDER,variant_of
 from pyboy import PyBoy
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
@@ -47,7 +48,7 @@ for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
  for backend in ['pyboy','sameboy']:
   for cgb in [True,False]:
    with tempfile.TemporaryDirectory() as td:
-    rom=Path(td)/'test.gbc';shutil.copy(a.rom or ROOT/'build'/variant/'bacon-bits.gbc',rom)
+    source=a.rom or ROOT/'build'/variant/'bacon-bits.gbc';order=ORDER[variant_of(source)];rom=Path(td)/'test.gbc';shutil.copy(source,rom)
     p=Player(backend,rom,cgb);name=f'{variant or "mbc5"}-{backend}-{"cgb" if cgb else "dmg"}';events=[];frames=[]
     try:
      p.tick(600);p.check_visible=True;v=p.frame();font=v[:61*16]+v[65*16:1536];labels=label_signature(v)
@@ -75,9 +76,9 @@ for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
        for index,(tile,glyph) in enumerate(sample):
         assert tile>=96 or glyph in [blank,old[index][1],new[index][1]],(name,target,frame,index,'Transient label garbage')
       # On to the last card of each page; the fourth holds one to three.
-      for _ in range(0 if not target else 3 if target<12 else {'mbc5-sram128':0,'mbc3-2m':2,'mbc5-8m':2}.get(variant,1)):p.press('right')
+      for _ in range(min(4,len(order)-target)-1 if target else 0):p.press('right')
      # Back on Platform, advance to Buttons and choose the live preset.
-     for _ in range(4):p.press('right')
+     for _ in range(order.index('Buttons')):p.press('right')
      labels_on_buttons_page=label_signature(p.frame())
      p.press('a');p.press('a');p.tick(60)
      for held in range(16):

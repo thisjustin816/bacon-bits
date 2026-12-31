@@ -1,7 +1,7 @@
 """Burn In timers count LCD frames, however many frames one load cycle takes."""
 import argparse,re
 from pathlib import Path
-from cart import Cart,ROMS
+from cart import ROMS,Cart,place
 a=argparse.ArgumentParser();a.add_argument('--rom',type=Path,default=ROMS['mbc5']);a.add_argument('--mbc3',type=Path,default=ROMS['mbc3']);args=a.parse_args()
 
 def set_load(c,load):
@@ -21,7 +21,7 @@ for load in ('Light','Medium','High'):
  try:
   reads=[];at=c.syms['_rtc_read']
   c.p.hook_register(at>>16,at&0xffff,lambda _:reads.append(c.get('sys_time',2)),None)
-  c.go(7);c.preset(3);c.press('select');set_load(c,load)
+  c.go('Burn in');c.preset(3);c.press('select');set_load(c,load)
   reads.clear();c.press('a');start=len(reads);c.tick(640)
   watched=reads[start:]
   # The RTC watch reads the clock about every 64 frames.
@@ -30,7 +30,7 @@ for load in ('Light','Medium','High'):
  finally:c.close()
  c=Cart(args.rom)
  try:
-  c.go(7);c.preset(1);set_load(c,load);c.press('a')
+  c.go('Burn in');c.preset(1);set_load(c,load);c.press('a')
   shown=set();blank=0
   for _ in range(660):
    c.tick();found=re.match(r'\s*(\d+):(\d\d)',c.row(6)[14:19])

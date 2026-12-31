@@ -5,6 +5,7 @@ from PIL import Image
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from scenes import picture
+from cards import CARDS
 args=argparse.ArgumentParser();args.add_argument('--core',type=Path,required=True);args.add_argument('--rom',type=Path);a=args.parse_args()
 OUT=ROOT/'build/menu-art';OUT.mkdir(exist_ok=True)
 def pixel(v,x,y):
@@ -24,6 +25,7 @@ def check_fill(v,card,model,context):
  strips+=[(x,y) for x in range(left+1,left+73) for y in (top+1,top+2)]
  bare=[(x,y) for x,y in strips if pixel(v,x,y)==0]
  assert not bare,(context,card,'Focus fill left background pixels at',bare[:6])
+def corner(card):return (4,82)[card&1],(37,85)[card>>1]
 RELEASE={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128','mbc3-2m':'mbc3_large','mbc5-8m':'mbc5_large'}
 shots=[]
 for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
@@ -34,7 +36,7 @@ for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
   try:
    p.tick(600);palette={}
    for page,scene in enumerate([0,5,6,7]):
-    cards=4 if page<3 else {'sram128':1,'mbc3_large':3,'mbc5_large':3}.get(RELEASE[variant],2)
+    names=CARDS[RELEASE[variant]][page*4:page*4+4];cards=len(names)
     if page:
      for _ in range(4):press('right')
      p.tick(60)
@@ -68,10 +70,10 @@ for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
        raise AssertionError((variant,model,page,card,frame,'Mixed rasterized animation pose'))
      check_edges(v,cards,(variant,model,page,frame))
      check_fill(v,0,model,(variant,model,page,frame))
-     if page==1:
-      assert all(pixel(v,136,y)==3 for y in range(42,65)),'Checker crossed the display frame'
-     if page==2:
-      assert all(pixel(v,133,y)==3 for y in range(46,60)),'IR rays crossed the receiver outline'
+     if 'Display' in names:
+      x,y0=corner(names.index('Display'));assert all(pixel(v,x+54,y)==3 for y in range(y0+5,y0+28)),'Checker crossed the display frame'
+     if 'Infrared' in names:
+      x,y0=corner(names.index('Infrared'));assert all(pixel(v,x+51,y)==3 for y in range(y0+9,y0+23)),'IR rays crossed the receiver outline'
      if frame%16==0:shots.append(p.image.copy())
     # Focus each other card, then restore the first before changing pages.
     for selected in range(1,cards):

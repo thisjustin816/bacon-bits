@@ -25,7 +25,7 @@ for cgb in (True,False):
  for interval in (1,2,30):
   c=Cart(args.rom,cgb)
   try:
-   c.go(5);c.preset(4);c.p.memory[c.syms['_display_interval']]=interval
+   c.go('Display');c.preset(4);c.p.memory[c.syms['_display_interval']]=interval
    c.press('a');assert ready(c)
    samples=[];frames=[]
    for frame in range(interval*8+8):
@@ -38,7 +38,7 @@ for cgb in (True,False):
   finally:c.close()
  c=Cart(args.rom,cgb)
  try:
-  c.go(5);c.preset(1);c.press('a');assert ready(c) and c.get('display_pattern')==2
+  c.go('Display');c.preset(1);c.press('a');assert ready(c) and c.get('display_pattern')==2
   c.press('right');assert c.get('display_pattern')==3 and ready(c),'Right did not change the running pattern'
   before=palette(c,cgb);c.press('select');assert c.get('display_invert')==1 and palette(c,cgb)!=before,'Select did not invert the running pattern'
   c.press('b');assert not c.get('display_running') and 'Display' in c.row(4)

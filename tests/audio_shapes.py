@@ -2,6 +2,7 @@
 from pathlib import Path
 import re,tempfile,shutil
 import numpy as np
+from cart import place
 from pyboy import PyBoy
 from audio_navigation import select_row
 from audio_expected import WAVES
@@ -15,7 +16,7 @@ with tempfile.TemporaryDirectory() as td:
   select_row(get,press,n)
  try:
   p.tick(240,True)
-  for _ in range(3):press('right')
+  for _ in range(place('mbc5','Audio')):press('right')
   press('a');p.tick(60,True);press('up');press('a');p.tick(60,True);press('a')
   waveforms=[]
   for voice in range(4):

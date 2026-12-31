@@ -7,7 +7,7 @@ write that reaches the cartridge and stand in for clocks PyBoy does not have.
 """
 from pathlib import Path
 import binascii,random,shutil,sys,tempfile
-from cart import CARDS,REPORT as CARD,Cart,ROMS,base,symbols
+from cart import ORDER,ROMS,Cart,base,place,symbols
 from two_consoles import pyboy_module,run_frames
 from two_consoles import press as pure_press
 
@@ -40,9 +40,9 @@ class Report(Cart):
  def __init__(self,variant,saves=(),**how):
   self.folder_=tempfile.TemporaryDirectory();path=Path(self.folder_.name)/'fake.gbc'
   path.write_bytes(image(variant,**how));shutil.copy(ROMS[variant].with_suffix('.noi'),path.with_suffix('.noi'))
-  super().__init__(path);self.variant=variant;self.held=how.get('held') or BANKS[variant]
+  super().__init__(path,variant=variant);self.variant=variant;self.held=how.get('held') or BANKS[variant]
   for bank,data in enumerate(saves[:self.held]):self.p.memory[bank,0xa000:0xc000]=list(data)
-  assert self.save()[:len(saves)]==list(saves[:self.held]);self.go(CARD[variant])
+  assert self.save()[:len(saves)]==list(saves[:self.held]);self.go('Report')
  # PyBoy refuses to read a slice that ends at $C000.
  def save(self):return [bytes(self.p.memory[bank,0xa000:0xbfff])+bytes([self.p.memory[bank,0xbfff]]) for bank in range(self.held)]
  def until(self,words,limit=2000):
@@ -56,7 +56,7 @@ class Report(Cart):
   raise AssertionError((self.variant,name,self.text()))
  def check(self):self.press('a',after=2);self.until('A: read save RAM')
  def read(self):
-  self.press('a');assert 'Read save RAM?' in self.text() and 'Nothing is written' in self.row(17),self.text()
+  self.press('a');assert 'Read save RAM?' in self.text() and 'Nothing is written' in self.row(8),self.text()
   self.press('down');self.press('a',after=2);self.until('Nothing written')
  def letters(self):
   self.press('select');assert '2/3' in self.row(4)
@@ -130,7 +130,7 @@ def controls(variant):
  bounced(c,'select');assert '2/3' in c.row(4),c.text();c.press('select');c.press('select')
  c.read();assert c.field('Save RAM')==seen(BANKS[variant],BANKS[variant])
  c.press('select');c.press('select');assert 'Not readable' in c.row(4) and 'Flash chip size' in c.text() and 'Battery' in c.text()
- c.press('select');assert '1/3' in c.row(4);c.press('b');c.tick(60);assert c.get('selected_test')==CARD[variant] and 'of 4' in c.row(17),c.text()
+ c.press('select');assert '1/3' in c.row(4);c.press('b');c.tick(60);assert c.get('selected_test')==place(variant,'Report') and 'of 4' in c.row(17),c.text()
  assert c.save()==before;c.done()
 
 class Traced:
@@ -144,8 +144,8 @@ class Traced:
   inner=self.cart.setitem
   def setitem(address,value):self.log.append((address,value));inner(address,value)
   self.cart.setitem=setitem;run_frames(self.pb,240)
-  for _ in range(CARD[variant]):self.press('right')
-  assert self.pb.memory[self.syms['_selected_test']]==CARD[variant]
+  for _ in range(place(variant,'Report')):self.press('right')
+  assert self.pb.memory[self.syms['_selected_test']]==place(variant,'Report')
  def press(self,key):pure_press(self.pb,key)
  def row(self,y):return ''.join(chr(t+32) if t<96 else '#' for t in self.pb.memory[0,0x9800+y*32:0x9814+y*32])
  def until(self,words,limit=1500):
@@ -179,8 +179,8 @@ def no_writes(variant):
  opened=sum(at<0x2000 and value==0x0a for at,value in log);assert opened>BANKS[variant]*32,opened
  # The same check has to catch the instruments that do write.
  t.log.clear()
- for _ in range((6-CARD[variant])%CARDS[variant]):t.press('right')
- assert t.pb.memory[t.syms['_selected_test']]==6
+ for _ in range(place(variant,'SRAM')-place(variant,'Report')):t.press('right')
+ assert t.pb.memory[t.syms['_selected_test']]==place(variant,'SRAM')
  for key in ('a','down','a','a','down','a'):t.press(key)
  run_frames(t.pb,20)
  caught=faults(variant,t.log);assert any(int(at,16)>=0xa000 for at,_ in caught),(variant,'the write check missed the SRAM test',[t.row(y) for y in range(18)])

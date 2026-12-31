@@ -14,7 +14,7 @@ state, so its screens stay empty while packets flow.
 from pathlib import Path
 import argparse,sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from cart import ROMS,symbols
+from cart import ROMS,symbols,variant_of,place as card
 from libretro import SameBoyPair
 
 # The inside of each drawn screen: left edge of this console's and the other's, then top and size.
@@ -45,7 +45,8 @@ class Link:
  def __init__(self,core,rom,model,host,preset=1):
   self.syms=symbols(rom);self.host=host;self.p=SameBoyPair(core,rom,model);self.p.tick(300)
   for console in range(2):
-   self.p.tap(console,'right');self.p.tap(console,'a',after=60)
+   for _ in range(card(variant_of(rom),'Link')):self.p.tap(console,'right')
+   self.p.tap(console,'a',after=60)
    for _ in range(preset-1):self.p.tap(console,'down')
    self.p.tap(console,'a',after=60)
    if console!=host:self.p.tap(console,'right')
@@ -96,8 +97,9 @@ def main():
     common=min(len(path) for path in paths)
     assert paths[0][:common]==paths[1][:common],('The consoles took different paths',paths)
     assert all(link.get(ram,'first_code')==0 for ram in link.p.ram()),'The clean run recorded a failure'
-    # The host stops first: a host whose peer stops mid-packet reads a broken one.
-    link.p.tap(host,'b',after=30);link.p.tap(1-host,'b',after=30)
+    # The first B holds the screen and the second stops. The host stops first: a host whose peer stops mid-packet reads a broken one.
+    for console in (host,1-host):
+     for _ in range(2):link.p.tap(console,'b',after=30)
     rams=link.p.ram()
     for console in range(2):
      want=('ring',*place(link.steps(rams[console])))

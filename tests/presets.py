@@ -1,10 +1,11 @@
 """Every scenario opens editable settings; continuing preserves custom values."""
 from pathlib import Path
 import tempfile,re,shutil
+from cart import place
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
 syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',(ROOT/'build/bacon-bits.noi').read_text(),re.M)}
-for test in range(3,8):
+for test in ('Audio','Buttons','Display','SRAM','Burn in'):
  for choice in range(1,5):
   with tempfile.TemporaryDirectory() as td:
    f=Path(td)/'test.gbc';shutil.copy(ROOT/'build/bacon-bits.gbc',f);p=PyBoy(str(f),window='null',sound_emulated=True);p.set_emulation_speed(0)
@@ -13,27 +14,27 @@ for test in range(3,8):
    def text():return '\n'.join(''.join(chr(t+32).upper() if t<96 else '#' for t in p.memory[0,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
    try:
     p.tick(240,True)
-    for _ in range(test):press('right')
+    for _ in range(place('mbc5',test)):press('right')
     press('a');p.tick(60,True);assert 'PRESETS' in text() and 'MANUAL' in text()
     for _ in range(choice-1):press('down')
     press('a');p.tick(60,True);assert 'PRESETS' not in text()
-    if test==3:
+    if test=='Audio':
      assert get('tone_voice')==[2,0,0,2][choice-1] and not get('tone_playing')
      if choice==1:assert get('tone_index')==0 and get('tone_level')==3
      if choice==3:assert get('tone_output')==1 and get('tone_level')==8
      if choice==4:assert get('tone_on')==30 and get('tone_gap')==30
      press('right');custom=get('tone_index');press('b');press('a');assert 'CONTINUE' in text();press('a');assert get('tone_index')==custom
-    elif test==4:
+    elif test=='Buttons':
      assert get('button_page')==[0,2,2,3][choice-1] and get('button_units')==(choice==3)
-    elif test==5:
+    elif test=='Display':
      assert get('display_pattern')==[2,4,5,6][choice-1] and not get('display_running')
-    elif test==6:
+    elif test=='SRAM':
      assert get('ram_mode')==[0,1,2,1][choice-1] and get('ram_pattern')==[6,6,4,7][choice-1] and not get('ram_stage')
     else:
      assert not get('burn_running')
-     if choice==3:assert 'PULSE' in text() and 'RUMBLE F' in text()
-    if test!=3:assert not p.memory[0xff26]&0x80
-    if test==7 and choice==1:
+     if choice==3:assert 'PULSE' in text() and 'MOTOR FR' in text()
+    if test!='Audio':assert not p.memory[0xff26]&0x80
+    if test=='Burn in' and choice==1:
      press('a')
      for _ in range(1500):
       p.tick(8,True)
@@ -52,7 +53,9 @@ for choice,want in LINK.items():
   def press(k):p.button_press(k);p.tick(8,True);p.button_release(k);p.tick(30,True)
   def text():return '\n'.join(''.join(chr(t+32).upper() if t<96 else '#' for t in p.memory[0,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
   try:
-   p.tick(240,True);press('right');press('a');p.tick(60,True);assert 'LINK PRESETS' in text() and 'MANUAL' in text(),text()
+   p.tick(240,True)
+   for _ in range(place('mbc5','Link')):press('right')
+   press('a');p.tick(60,True);assert 'LINK PRESETS' in text() and 'MANUAL' in text(),text()
    # A Custom pacing left from earlier must not survive a preset; the role must.
    put('host',0);put('rate_mode',3);put('burst_len',9);put('idle_step',2);put('masked_step',7)
    for _ in range(choice-1):press('down')

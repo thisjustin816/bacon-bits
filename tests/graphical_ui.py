@@ -14,8 +14,8 @@ with tempfile.TemporaryDirectory() as td:
   try:
    p.tick(240,True);p.screen.image.save(ROOT/'build'/f'graphical-browser-{cgb}.png')
    assert pyboy_header(p,cgb),'The complete cartridge header is missing'
-   assert 'PLATFORM' in row(p,9) and 'LINK' in row(p,9),'The four-card menu is missing'
-   assert 'RUMBLE' in row(p,15)
+   assert 'PLATFORM' in row(p,9) and 'REPORT' in row(p,9),'The four-card menu is missing'
+   assert 'LINK' in row(p,15) and 'RUMBLE' in row(p,15)
    press('a');p.tick(120,True)
    assert pyboy_header(p,cgb),'Platform lost the shared header'
    assert 'PLATFORM' in row(p,4)

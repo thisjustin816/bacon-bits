@@ -58,6 +58,7 @@ jobs:
             else
               [[ "$REF" == "refs/heads/$DEFAULT_BRANCH" ]] || { echo "Create new releases from $DEFAULT_BRANCH"; exit 1; }
               NEW=true
+              [[ "$TAG" == "v$(cat VERSION)" ]] || { echo "The menu shows v$(cat VERSION); set VERSION to match $TAG"; exit 1; }
             fi
           fi
           { echo "tag=$TAG"; echo "new=$NEW"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"

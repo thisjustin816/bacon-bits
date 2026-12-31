@@ -257,8 +257,9 @@ _slow_update::
 	and #0xF0
 	cp #0xF0
 	jr z,12$
+	;; B stops the run, and so does Up, the first press of the way out.
 	ld a,c
-	and #0x20
+	and #0x24
 	jr nz,11$
 	;; 99 99 9x is the last block of ten before the six digits roll over.
 	ld a,(_slow_frames+2)

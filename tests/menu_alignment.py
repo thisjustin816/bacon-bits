@@ -1,6 +1,7 @@
 """Check centered label pixels, card borders and font restoration in every release."""
 from pathlib import Path
 import re,shutil,sys,tempfile
+from cart import ORDER,variant_of
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from lettering import GLYPHS,tiles
@@ -18,8 +19,7 @@ for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
    try:
     p.tick(240,True)
     assert pyboy_header(p,cgb),(variant,cgb,'Header missing over the menu')
-    kind=rom.read_bytes()[0x147]
-    pages=[['Platform','Link',{0x10:'Clock',0x1b:'Report'}.get(kind,'Rumble'),'Audio'],['Buttons','Display','SRAM','Burn in'],['Cart LED','Infrared','Flicker','Printer'],['Slowdown']+['Report']*(kind!=0x1b)+['Big ROM']*(rom.stat().st_size>0x20000)]
+    order=ORDER[variant_of(rom)];pages=[order[i:i+4] for i in range(0,len(order),4)]
     for page,labels in enumerate(pages):
      for i,label in enumerate(labels):
       center=120 if i&1 else 40;start=center-len(label)*4;y=120 if i&2 else 72

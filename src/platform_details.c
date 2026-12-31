@@ -1,5 +1,6 @@
 #pragma bank 5
 #include "platform_details.h"
+#include <string.h>
 uint8_t pd_obs[13][4],pd_before,pd_oam[4],pd_cgb;
 uint16_t pd_mask;
 char pd_name[12];
@@ -31,7 +32,7 @@ static void draw(uint8_t pick,uint8_t failed,uint8_t signature){char s[3],page[6
   else if(pd_name[0]=='G'){ui_text(2,9,"VBK read 00");values(11,pd_obs[6],1);}
   else if(pd_name[0]=='M'){ui_text(2,9,"RP read 02");ui_text(2,11,"No other tells");values(13,pd_obs[5],1);}
   else {ui_text(2,9,"No known match");ui_text(2,11,pd_mask?"Tells found":"No tells found");}
-  ui_text(1,UI_DETAIL,"Signature match");ui_status((pd_name[0]=='N' || pd_name[0]=='U')?"No signature":"Known signature");
+  if(pd_name[0]=='N' || pd_name[0]=='U')ui_status("No signature");else{ui_text(1,UI_DETAIL,"Signature match");ui_status("Known signature");}
  }else{ui_text(2,7,titles[pick]);ui_text(2,9,"Expect");ui_text(2,10,expected[pick]);ui_text(2,12,"Read");values(13,pd_obs[pick],counts[pick]);
  ui_text(14,7,(pd_mask&(1u<<pick))?"Fail":"Pass");ui_text(1,UI_DETAIL,reasons[pick]);ui_status(failed?"Failed checks":"All checks");}
 
@@ -64,7 +65,9 @@ static void summary(void) {
  move_sprite(0,84,72);
  ui_text(1,10,pd_hardware);
  ui_status(pd_cgb?display_name():"No CGB probes");
- if(pd_cgb){ui_number(failed<10?14:13,10,failed);ui_text(15,10,"/13");ui_text(1,UI_DETAIL,pd_likely?"Emu likely":"Emu no tells");}
+ /* The count is of emulator signs, so 0 is the good answer. */
+ if(pd_cgb){char s[20],*end=s;if(pd_likely){strcpy(s,"Emu likely");end+=10;if(failed)*end++=' ';}
+  if(!pd_likely || failed){end=ui_decimal(end,failed);strcpy(end,pd_likely?" found":" emu tells found");}ui_line(UI_DETAIL,s);}
  /* The port arrives with the diagram it belongs to. */
  vsync();ui_reveal();SHOW_SPRITES;
 }

@@ -1,6 +1,7 @@
 """Preparing full-screen display patterns must not overwrite resident UI glyphs."""
 from pathlib import Path
 import argparse,re,shutil,tempfile
+from cart import place
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
 a=argparse.ArgumentParser();a.add_argument('--rom',type=Path);args=a.parse_args()
@@ -15,7 +16,7 @@ for variant in ['', 'mbc3']:
    def press(k):p.button_press(k);tick(8);p.button_release(k);tick(30)
    try:
     tick(240)
-    for _ in range(5):press('right')
+    for _ in range(place('mbc5','Display')):press('right')
     press('a');press('up');press('a')
     font=bytes(p.memory[0,0x8000:0x8600])
     def header():return bytes(t for y in range(4) for t in p.memory[0,0x9800+y*32:0x9814+y*32])

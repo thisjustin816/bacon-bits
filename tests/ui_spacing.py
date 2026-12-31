@@ -1,6 +1,7 @@
 """Keep large counters inside the right margin and show SRAM progress promptly."""
 from pathlib import Path
 import shutil,tempfile,re,sys
+from cart import place
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1];rom=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'build/bacon-bits.gbc'
 syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',rom.with_suffix('.noi').read_text(),re.M)}
@@ -10,7 +11,7 @@ with tempfile.TemporaryDirectory() as td:
  def row(y):return ''.join(chr(t+32) if t<96 else '#' for t in p.memory[0,0x9800+y*32:0x9814+y*32])
  try:
   p.tick(240,True)
-  for _ in range(4):press('right')
+  for _ in range(place('mbc5','Buttons')):press('right')
   press('a')
   for _ in range(3):press('down')
   press('a');at=syms['_button_opposites'];p.memory[at:at+4]=[255]*4;press('a')

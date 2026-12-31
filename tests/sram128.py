@@ -1,7 +1,7 @@
 """The 128 KB cartridge: sixteen banks apart, their edges, a power cycle, and cartridges that hold less."""
 from pathlib import Path
 from pyboy import PyBoy
-from cart import CARDS,Cart,ROMS
+from cart import ORDER,Cart,ROMS
 from report import BANKS,Report,fill
 
 def expected(a,bank):
@@ -15,7 +15,7 @@ def wait(c,limit=9000):
 def bank(c,n):return bytes(c.p.memory[n,0xa000:0xbfff])+bytes([c.p.memory[n,0xbfff]])
 def write(c):
  """The Bank check preset, confirmed."""
- c.go(6);c.preset(2);assert c.get('ram_banks')==BANKS['sram128'] and c.get('ram_mode')==1
+ c.go('SRAM');c.preset(2);assert c.get('ram_banks')==BANKS['sram128'] and c.get('ram_mode')==1
  c.press('a');c.press('down');c.press('a');wait(c)
 def field(c,n):return c.row(6+2*n)[11:19].strip()
 
@@ -36,7 +36,7 @@ def power_cycle():
   if at is not None:data[at]^=0x10
   (path.parent/'cart.gbc.ram').write_bytes(data)
   d.p=PyBoy(str(path),window='null',sound_emulated=False);d.p.set_emulation_speed(0);d.p.tick(240,True)
-  d.go(6);d.preset(1);d.press('a');wait(d)
+  d.go('SRAM');d.preset(1);d.press('a');wait(d)
   if at is None:assert field(d,0)=='Pass' and d.get('ram_checked',4)==0x20000-32,d.text()
   else:
    assert field(d,0)=='Fail' and field(d,1)=='1',(hex(at),d.text());d.press('select');assert (field(d,0),field(d,1))==want,(hex(at),d.text())
@@ -58,8 +58,8 @@ def holds_less():
 def no_motor():
  """Nothing on this cartridge offers or sets the motor bit."""
  c=Cart(ROMS['sram128']);names=[]
- for k in range(CARDS['sram128']):
-  assert c.get('selected_test')!=2 or 'Report' in c.text(),c.text()
+ for k in range(len(ORDER['sram128'])):
+  assert c.get('selected_test')!=1 or 'Report' in c.text(),c.text()
   names.append(c.text());c.press('right')
  assert not any('Rumble' in text or 'Clock' in text for text in names) and c.get('selected_test')==0
  rom=ROMS['sram128'].read_bytes();assert rom[0x147]==0x1b and rom[0x149]==4

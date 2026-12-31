@@ -11,7 +11,7 @@ for page in range(4):
  for staged in (False,True):
   c=Cart(args.rom)
   try:
-   c.go(4);c.preset(1)
+   c.go('Buttons');c.preset(1)
    for _ in range(page):c.press('select')
    assert c.get('button_page')==page,(names[page],c.get('button_page'))
    c.press('a');before=state(c)
@@ -32,7 +32,7 @@ for page in range(4):
   finally:c.close()
 c=Cart(args.rom)
 try:
- c.go(4);c.preset(1)
+ c.go('Buttons');c.preset(1)
  c.p.button_press('select');c.tick(10);assert c.get('button_page')==0,'Select acted before release'
  c.p.button_release('select');c.tick(10);assert c.get('button_page')==1,'Select tap did not change page'
  c.press('select');c.press('a');assert c.get('button_units')==1,'A tap did not change units'
@@ -40,11 +40,11 @@ try:
  c.press('down');c.press('a');assert c.get('button_presses',32)==0,'Yes did not clear counters'
 finally:c.close()
 # Start clears from the count, timing and diagonal pages, and the screens say how to clear, change page and leave.
-HINTS=['Select: next page','Start: zero counts','Hold A+B+Sel+Start']
+HINTS=['Select: next page','Start: zero counts','Hold A+B+Sel+Start','or U U D D L R L R']
 def under_box(c):return c.row(17).strip('# ')
 c=Cart(args.rom)
 try:
- c.go(4);c.preset(1)
+ c.go('Buttons');c.preset(1)
  assert c.row(15).strip('# ')=='Hold all 4: exit',('Live page does not say how to leave',c.row(15))
  # The live page keeps its Held and Peak reading under the box, and Start there is only a tested button.
  for _ in range(30):
@@ -61,11 +61,11 @@ try:
   assert opened!=0 and c.get('button_presses',32)==opened,(names[page],'No changed the counts')
   if page!=3:assert under_box(c)==HINTS[0],(names[page],'First hint after the dialog',under_box(c))
   order=[]
-  for _ in range(60):
+  for _ in range(80):
    c.tick(16);line=under_box(c)
    if not order or order[-1]!=line:order.append(line)
   if page==3:assert all(line.startswith('Opposites') for line in order),('Diagonals line under the box',order)
-  else:assert order[:4]==[HINTS[0],HINTS[1],HINTS[2],HINTS[0]],(names[page],'Hints did not cycle in order',order)
+  else:assert order[:5]==HINTS+HINTS[:1],(names[page],'Hints did not cycle in order',order)
  # Yes clears every count.
  c.press('start');c.press('down');c.press('a');c.tick(20)
  assert c.get('button_presses',32)==0,'Yes did not clear the counts on the diagonals page'
@@ -73,7 +73,7 @@ finally:c.close()
 # A dialog hides how long it stayed open. A Start tap soon after it closes is not a gap in the Start presses.
 c=Cart(args.rom)
 try:
- c.go(4);c.preset(1);c.press('select');c.press('select')
+ c.go('Buttons');c.preset(1);c.press('select');c.press('select')
  for _ in range(7):c.press('up')
  assert c.get('button_threshold')==8,c.get('button_threshold')
  c.press('start');c.tick(60)

@@ -11,10 +11,10 @@ Uses the two-console harness in two_consoles.py.
 from pathlib import Path
 import shutil,sys,tempfile,time
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from cart import ROMS,symbols
+from cart import ROMS,place,symbols
 from two_consoles import Pair,Infrared,FRAME,run_frames,press
 
-IR_TEST=9
+IR_TEST=place('mbc5','Infrared')
 # Longest wait between two reads of the port: a 48-cycle pulse fits in none.
 SAMPLE_GAP=56
 # Longest time a frame's VBlank work keeps the receiver off the port.

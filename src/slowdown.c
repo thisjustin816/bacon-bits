@@ -105,7 +105,8 @@ static void start(void) {
  OBP0_REG=0xe4;SPRITES_8x8;
  for(i=0;i<2;++i){set_sprite_tile(i,UI_ACTIVE);set_sprite_prop(i,0);move_sprite(i,80,i?8u*8u+16u:6u*8u+16u);}
  SHOW_SPRITES;
- slow_keys=joypad();
+ /* The loop reads every button, so one that is stuck starts out as held. */
+ joypad();slow_keys=bb_raw;
  saved_ie=IE_REG;
  /* Counting starts at a VBlank, so the first wake is one frame later. */
  vsync();

@@ -86,6 +86,15 @@ assert max(focus_slots)<256,'Focus border runs past the tile table'
 label_slots=set(map(int,re.search(r'slots\[\]=\{([^}]+)\}',main_source)[1].split(',')))
 assert label_slots.isdisjoint(focus_slots), 'Focus patterns overlap centered-label slots'
 assert max(label_slots)<ui['UI_FONT_COUNT'],'Centered-label slots run past the font'
+# The version on the menu is drawn from the same font, so none of its characters may be borrowed.
+version=(ROOT/'VERSION').read_text().strip()
+assert re.fullmatch(r'\d+\.\d+\.\d+',version) and len(version)<=8 and label_slots.isdisjoint(ord(c)-32 for c in 'v'+version+' of'),('Version text uses a centered-label slot',version)
+# An odd label of n letters borrows n+1 slots on its page.
+from cards import CARDS
+for release,names in CARDS.items():
+ for page in range(0,len(names),4):
+  need=sum(len(name)+1 for name in names[page:page+4] if len(name)&1)
+  assert need<=len(label_slots),('Centered labels need too many slots',release,names[page:page+4],need)
 controls=(ROOT/'src/button_data.h').read_text()
 button_bytes=re.search(r'button_tiles\[\]=\{([^}]+)\}',controls)[1].split(',')
 assert len(button_bytes)==37*16, 'Live D-pad tile budget changed'
@@ -156,3 +165,10 @@ for path in sorted(ROOT.glob('src/*.c'))+sorted(ROOT.glob('src/*.inc'))+[BUILD/'
     checked+=len(texts);too_long+=[(path.name,text) for text in texts if len(text)>8]
 assert not too_long,('Settings text wider than its eight columns',too_long)
 print(f'Every settings label and value fits its eight columns ({checked} strings, including indexed tables)')
+wide=[];asked=0
+for path in sorted(ROOT.glob('src/*.c'))+sorted(ROOT.glob('src/*.inc')):
+ for args in call_arguments(path.read_text(),'ui_confirm'):
+  texts=re.findall(r'"((?:[^"\\]|\\.)*)"',','.join(args))
+  asked+=len(texts);wide+=[(path.name,text) for text in texts if len(text)>18]
+assert asked and not wide,('Question wider than the 18 columns inside its box',wide)
+print(f'Every question fits the 18 columns inside its box ({asked} strings)')

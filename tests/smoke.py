@@ -1,6 +1,7 @@
 """Cold boots, diagnostic routing, modal restoration, and shared-RAM hygiene."""
 from pathlib import Path
 import tempfile,shutil,re,json
+from cart import ORDER,place
 from pyboy import PyBoy
 from header import pyboy_header,vram_header
 ROOT=Path(__file__).resolve().parents[1]
@@ -26,11 +27,11 @@ for cgb in [True,False]:
    p.tick(240,True);assert pyboy_header(p,cgb),text(p)
    assert 'PLATFORM' in text(p)
    assert len(p.screen.image.convert('RGB').getcolors(65536))>=4
-   press('left');assert p.memory[syms['_selected_test']]==13;press('right');assert 'PLATFORM' in text(p)
+   press('left');assert p.memory[syms['_selected_test']]==len(ORDER['mbc5'])-1;press('right');assert 'PLATFORM' in text(p)
    press('a');p.tick(240,True)
    assert ('PYBOY' if cgb else 'NO CGB PROBES') in text(p),text(p)
    modal();leave();assert 'PLATFORM' in text(p)
-   press('right');press('a');p.tick(60,True);assert 'LINK PRESETS' in text(p),text(p);press('a');p.tick(100,True)
+   press('right');press('right');press('a');p.tick(60,True);assert 'LINK PRESETS' in text(p),text(p);press('a');p.tick(100,True)
    assert p.memory[syms['_running']]==0
    modal();leave();assert 'LINK' in text(p)
    press('right');press('a');p.tick(100,True)
@@ -40,7 +41,7 @@ for cgb in [True,False]:
    assert all(p.memory[0xfe00+i*4]==0 for i in range(40)), 'Rumble left stale sprites in OAM'
    press('right');press('a');p.tick(60,True);press('up');press('a');p.tick(60,True)
    assert 'AUDIO' in text(p) and 'SILENT' in text(p),text(p)
-   press('a');assert 'PLAYING' in text(p);press('b');assert p.memory[syms['_selected_test']]==3
+   press('a');assert 'PLAYING' in text(p);press('b');assert p.memory[syms['_selected_test']]==place('mbc5','Audio')
    assert p.memory[0xff26]&15==0,'Audio remained active on exit'
    p.screen.image.save(ROOT/'build'/('smoke-cgb.png' if cgb else 'smoke-dmg.png'))
    print(('CGB' if cgb else 'DMG')+': browser wrap, four tests, modal restoration, rumble return and sprite cleanup passed')

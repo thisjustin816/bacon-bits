@@ -50,15 +50,26 @@ with `make -j1`: the parallel build can race on a helper program.
 | Buttons | Counts, short presses, hold durations, diagonals, opposing inputs, confirmations, live D-pad graphics, retained counters, on-screen hints, the loop's poll rate, and staged or simultaneous return chords on every page | Contacts, physical bounce and combinations the emulator filters |
 | Display | All seven default patterns checked as pixels, including checker parity, stripe spacing, scroll columns and ramp bands; preparation preserves font tiles on every sampled frame; flicker phases of 1, 2 and 30 frames measured frame by frame on the screen and in the palette registers, with no phase change inside a frame; controls during the full view | Panel faults, response time, color accuracy and motion appearance |
 | SRAM | All patterns, 1 to 16 banks, confirmation defaults, bank limits, power cycling, no pass before the ROM starts again, injected data errors, copied bank tags and damaged records | Cartridge retention, banking and electrical reliability |
-| Burn in | Complete ROM checksums, an altered ROM, retained first-error details, duration, CPU switching and cleanup; scratch and SRAM paths run in the cartridge; motor pulse width and spacing at every load from SameBoy's rumble output; RTC watch and redraw cadence at every load | Sustained hardware stability under load |
+| Burn in | Complete ROM checksums, an altered ROM, retained first-error details, duration, CPU switching and cleanup; work RAM and SRAM paths run in the cartridge; motor pulse width and spacing at every load from SameBoy's rumble output; RTC watch and redraw cadence at every load | Sustained hardware stability under load |
 | Clock (MBC3) | Live tick, held latch, halt, rollover, confirmation, journal recovery and restoration in PyBoy; halt/restore in SameBoy; displayed change counters | Battery-backed accuracy and long-term retention |
-| Cartridge LED (MBC5) | Actual compiled 24-bit command order, idle output, primary-color commands and OFF cleanup | Compatible cartridge protocol and visible light output |
+| Cart LED (MBC5) | Actual compiled 24-bit command order, idle output, primary-color commands and OFF cleanup | Compatible cartridge protocol and visible light output |
 | Infrared | Compiled edge-cycle counts, burst count, presets, receiver controls, mode-switch text and cleanup; two benches in one harness, one sending each transmit preset and the other counting every pulse at three frame offsets | Optical transmission and reception between real devices: receiver response, range and ambient light |
 | Flicker | Every-frame phase cadence, duty, movement, pause/step, reference stability, OAM DMA and cleanup in both emulators | Panel blending and perceived flicker |
 | Slowdown | Every update's burn length, and the lag frames counted by the VBlank handler, by the gaps between wakes and by the HALT test at the VBlank vector, against a table from the cycle arithmetic: Steady from 75% to 200%, Pulse, Ramp, double speed and DMG; the lag thresholds; the readout handler's cycles with any counts, inside VBlank; each burn's cycles; presets, row limits, the frame limit and cleanup after every exit; SameBoy's two counts against the same table | The counts on a console, where the cycle arithmetic should hold but has not been checked; a host's own dropped frames, which the cartridge cannot see |
 | Report | Its answers on made-up cartridges: a damaged ROM bank, ROM past the end that repeats, differs, or differs only outside the sample, 8 to 128 KiB of save memory, separate banks that hold the same bytes, blank, nearly blank, nearly equal and unsteady banks, and clocks that stand still, run, or aren't there. A log of every write that reaches the cartridge shows none above `$5FFF`, no motor bit, and save memory unchanged; the same log catches the SRAM test. SameBoy reads the same amounts | What a real cartridge answers past its ROM and its save memory, and how a flash cartridge treats the save when it loads the ROM |
 | Big ROM | Every bank of both large ROMs; each address line stuck low and high; chips that hold 16 to 256 banks; swapped, blank and damaged banks; a bad byte that Numbers misses and All data finds; stop and the way out | Whether a real cartridge loads and banks a file this large |
 | Printer | Every packet's order, the strip pauses and data-byte spacing as sent, other packets at full rate, the sheet strip by strip on PyBoy's printer, error, stop and no-printer readings, CPU Double sending every byte at double speed with 200 ms pauses kept, CPU speed restored, and the Init check pages: no Init before its data packet, the wait for two idle replies, 200 ms of quiet or one 00 byte 20 ms before it, replies of 14, 08, 10 and none shown as the status byte and Refused, and part failures and stop | A printer's timeouts, reset and replies, which PyBoy's printer does not model, whether a printer refuses data after a print with no Init, after a quiet reset or after a 00 byte, and whether it takes the double-speed clock |
+
+`worn_buttons` runs every card with each of the eight buttons dead and then
+stuck, and requires a way back to the menu each time. It holds a stuck or
+chattering button over every question that erases, and none may be confirmed.
+On the Buttons page it requires the counts to match the presses made, and that
+testing diagonals, holds and taps never leaves the page.
+`what_screens_say` reads the text a person decides by: the warnings before a
+save is erased or changed, what SRAM and Burn In claim after each ending, the
+Clock's recovery prompt, the settings that must survive leaving Link and
+Rumble, the version on the menu, and what each release and an original Game Boy
+are offered. Both run on all five releases.
 
 `smoke`, `variants` and `graphical_ui` cover entry routes and safe initial
 states. Their broad checks supplement the diagnostic-specific suites.
@@ -229,7 +240,10 @@ out in the suite. A console that is alone must show none, both consoles must
 pass through the same steps, and a stop must leave rings. SameBoy's linked
 core gives each side a perfect cable, so faults are left to the other suites.
 
-`link_use` covers one end waiting, wrong settings and leaving. It requires the
+`link_use` covers one end waiting, wrong settings and leaving. It also compares
+the live, held, stopped and failed screens of two linked consoles, before and
+after ten minutes: each must look different, and holding one must not disturb
+the other. It requires the
 wait before the first packet to stay out of the run clock, the longest reply
 and the late count, the return chord to open the dialog over a running and a
 stopped test, and the host to read Stalled, not Pass, when packets flow without
