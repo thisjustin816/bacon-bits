@@ -37,6 +37,9 @@ for name in ['draw_all','draw_footer']:
  at=flat.find(needle,start,end)
  assert at>=0,(name,'missing graphical render bridge')
  flat[at+1:at+3]=end.to_bytes(2,'little')
+# The idle loop also asks C for the way out and, on entry, for the settings kept from the last visit.
+# Both live outside the flat bank; answer them as a first visit with no button held would.
+for name in ('_rumble_poll','_rumble_recall'):assert syms[name]<0x4000,name;flat[syms[name]:syms[name]+2]=b'\xaf\xc9'
 build.a.rom=flat
 runpy.run_path(str(ROOT/'vendor/rumble-pulse/test.py'),run_name='__main__')
 print('Original rumble timing suite passed against the combined ROM bank')

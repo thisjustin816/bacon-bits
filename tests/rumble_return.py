@@ -1,6 +1,7 @@
 """A return chord must preserve rumble settings when its keys arrive in stages."""
 from pathlib import Path
 import argparse,sys
+from cart import place
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'vendor/rumble-pulse'))
@@ -14,7 +15,9 @@ def text():
  v=p.vram();return '\n'.join(''.join(chr(t+32).upper() if t<96 else '#' for t in v[0x1800+y*32:0x1800+y*32+20]) for y in range(18))
 def settings():return [p.read(at)[0] for at in SETTINGS]
 try:
- p.tick(600);p.press('right');p.press('right');p.press('a');p.tick(100)
+ p.tick(600)
+ for _ in range(place('mbc5','Rumble')):p.press('right')
+ p.press('a');p.tick(100)
  # An idle instrument must keep its completed waveform visible every frame.
  settled=p.vram()[0x1800:0x1a00]
  for frame in range(60):

@@ -1,5 +1,6 @@
 """Verify MBC3 observation, confirmed clock changes and recovery through the UI."""
 from pathlib import Path
+from cart import ORDER,place
 from pyboy import PyBoy
 import tempfile,shutil,re
 ROOT=Path(__file__).resolve().parents[1];rom=ROOT/'build/mbc3/bacon-bits.gbc';data=rom.read_bytes();assert (data[0x147],data[0x149])==(0x10,3)
@@ -14,7 +15,8 @@ with tempfile.TemporaryDirectory() as td:
  def snapshot():return bytes(p.memory[syms['_rtc_data']:syms['_rtc_data']+5])
  def text():return '\n'.join(''.join(chr(t+32).upper() if t<96 else '#' for t in p.memory[0,0x9800+y*32:0x9814+y*32]) for y in range(18))
  def open_clock():
-  press('right');press('right');assert get('selected_test')==2;press('a');p.tick(90,True)
+  for _ in range(place('mbc3','Clock')):press('right')
+  assert get('selected_test')==place('mbc3','Clock');press('a');p.tick(90,True)
  def preset(n):
   assert 'CLOCK PRESETS' in text(),text()
   for _ in range(n if 'CONTINUE' in text() else n-1):press('down')
@@ -42,14 +44,16 @@ with tempfile.TemporaryDirectory() as td:
   restored_clock(*restored,'day rollover')
   # Persist a pending halt check, then recover on a fresh emulator instance.
   press('a');preset(3);press('a');press('down');press('a');saved=bytes(p.memory[syms['_rtc_saved']:syms['_rtc_saved']+5]);assert get('rtc_dirty')
-  p.stop(save=True);boot();open_clock();assert 'RESTORE SAVED RTC?' in text();assert p.memory[0,0x98d3]==97,'Recovery prompt overwrote its frame';press('a');assert get('selected_test')==2
-  press('a');assert 'RESTORE SAVED RTC?' in text();press('down');press('a');assert 'CLOCK PRESETS' in text() and journal()[:2]!=b'RT'
+  p.stop(save=True);boot();open_clock();assert 'RESTORE RTC TIME?' in text();assert p.memory[0,0x98d3]==97,'Recovery prompt overwrote its frame';press('a')
+  # No opens Live, which only reads, and the question comes back on the next visit.
+  assert 'CLOCK' in text() and get('rtc_mode')==0 and journal()[:2]==b'RT',text();press('b');assert get('selected_test')==place('mbc3','Clock')
+  press('a');assert 'RESTORE RTC TIME?' in text();press('down');press('a');assert 'CLOCK PRESETS' in text() and journal()[:2]!=b'RT'
   press('a');assert get('rtc_valid') and not snapshot()[4]&64
   assert snapshot()[3:]==saved[3:],'Recovery did not restore day / halt / carry'
   # Standard MBC3 must never offer an eighth SRAM bank or an MBC5 LED output.
   press('b')
-  for _ in range(4):press('right')
+  for _ in range(place('mbc3','SRAM')-place('mbc3','Clock')):press('right')
   press('a');press('down');press('a');assert get('ram_banks')==4
-  press('b');press('right');press('right');press('a');assert 'MBC5 RGB CART' in text();press('b')
-  print('MBC3: live ticks, held latch, NO confirmation, halt invariance, day-511 carry rollover, restore on exit, battery-file recovery, four-bank SRAM and unsupported-LED guard passed')
+  assert 'Cart LED' not in ORDER['mbc3'];press('b')
+  print('MBC3: live ticks, held latch, NO confirmation, halt invariance, day-511 carry rollover, restore on exit, battery-file recovery, and four-bank SRAM passed')
  finally:p.stop(save=False)

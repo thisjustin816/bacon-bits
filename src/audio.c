@@ -52,7 +52,7 @@ static void audio_front(void) {
  if(tone_hundredths>=10000000UL){end=ui_decimal(value,tone_hundredths/100000UL);*end++='k';*end=0;}
  else{end=ui_decimal(value,tone_hundredths/100u);if(tone_hundredths<100000UL){*end++='.';*end++='0'+tone_hundredths%100u/10u;*end=0;}}
  {uint8_t x=16u-(uint8_t)(end-value);if(x>11u)fill_bkg_rect(11,13,x-11u,1,0);ui_text(x,13,value);}ui_text(17,13,"Hz");preview();
- ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
+ ui_beam(UI_BOTTOM);ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
  ui_corner(tone_voice<2?duties[tone_shape[tone_voice]]:tone_voice==2?wave_names[tone_shape[2]]:tone_shape[3]?"7 bit":"15 bit");
  ui_cell(0,UI_DETAIL,0);ui_pad(2,UI_DETAIL,outputs[tone_output],8);
  ui_text(11,UI_DETAIL,"Level");ui_count(17,UI_DETAIL,tone_level,2);
@@ -65,7 +65,7 @@ static void draw_audio(void) {
  ui_field(1,"Steps",tone_voice==3?"Clocks":tone_fine?"Fine":"Preset",audio_row==1 && tone_voice!=3);
  if(tone_on)ui_value(2,"On fr",tone_on,audio_row==2);else ui_field(2,"On fr","Hold",audio_row==2);
  ui_value(3,"Gap fr",tone_gap,audio_row==3);
- ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
+ ui_beam(UI_BOTTOM);ui_status(tone_playing?(tone_gate?"Playing":"Rest"):"Silent");
 }
 static void change_audio(int8_t step) {
  uint8_t wave=tone_voice==2;
@@ -84,8 +84,10 @@ static void change_audio(int8_t step) {
  }
  tone_gate=1;gate_started=bb_frame();tone_apply();
 }
+static const bb_keep_t keeps[]={KEEP(tone_voice),KEEP(tone_index),KEEP(tone_level),KEEP(tone_output),KEEP(tone_fine),KEEP(tone_register),KEEP(tone_shape),KEEP(tone_on),KEEP(tone_gap),{0,0}};
 void audio_run(void) BANKED {
  uint8_t keys,pressed,previous=0,repeat=0,directions,dirty,preset;
+ bb_keep=keeps;
  if(!audio_seen){
  tone_voice=tone_index=tone_output=tone_playing=tone_fine=tone_on=tone_gap=0;
  tone_shape[0]=tone_shape[1]=2;tone_shape[2]=tone_shape[3]=0;tone_gate=1;tone_level=15;}
@@ -108,7 +110,7 @@ void audio_run(void) BANKED {
   if(pressed&J_SELECT){audio_page^=1;audio_row=0;ui_screen("Audio",audio_page?"Set":"");preview_voice=255;memset(graph_previous,0xff,sizeof(graph_previous));}
   if(pressed&J_UP){audio_row=(audio_row+3)&3u;if(audio_page && tone_voice==3 && audio_row==1)audio_row=0;}if(pressed&J_DOWN){audio_row=(audio_row+1)&3u;if(audio_page && tone_voice==3 && audio_row==1)audio_row=2;}
   if(pressed&J_LEFT)change_audio(-1);if(pressed&J_RIGHT)change_audio(1);
-  if(pressed&J_A){tone_playing^=1;tone_gate=1;gate_started=bb_frame();tone_apply();}
+  if(pressed&(J_A|J_START)){tone_playing^=1;tone_gate=1;gate_started=bb_frame();tone_apply();}
   if(tone_playing && tone_on && (uint16_t)(bb_frame()-gate_started)>=(tone_gate?tone_on:tone_gap)){
    gate_started=bb_frame();if(tone_gate){tone_gate=0;if(!tone_gap)tone_playing=0;}else tone_gate=1;tone_apply();dirty=1;
   }

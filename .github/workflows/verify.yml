@@ -1,6 +1,6 @@
 name: Verify
 
-# Builds both ROMs and the SameBoy core once, then runs every suite of
+# Builds the ROMs and the SameBoy core once, then runs every suite of
 # tests/run.py in parallel jobs and checks that each ran once and passed. The
 # fast suites run in four slices, each slow suite in a job of its own, so the
 # 25-minute Link stress run does not hold up the rest. The last job, Verification,
@@ -36,7 +36,7 @@ jobs:
 
       - uses: ./.github/actions/toolchain
 
-      - name: Build and check both cartridges
+      - name: Build and check every release
         run: make releases PYTHON=python
 
       - name: Check the build matches the committed hashes

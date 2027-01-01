@@ -14,7 +14,8 @@ misses and leaves a wrong tile until the next redraw.
 from pathlib import Path
 import argparse,collections,concurrent.futures,os,sys,tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from cart import Cart,ROMS,symbols
+from cart import ROMS,Cart,place,symbols,variant_of
+from link_marks import Link
 from libretro import SameBoyPair
 from link_pair import start,run_frames_paired
 
@@ -26,14 +27,14 @@ def alone(rom,_):
  for role,wanted in (('host','Waiting for peer'),('peer','Waiting for host')):
   cart=Cart(rom)
   try:
-   cart.press('right');cart.press('a',after=60);cart.press('a',after=60)
+   cart.go('Link');cart.press('a',after=60);cart.press('a',after=60)
    if role=='peer':cart.press('right')
    cart.press('start',after=60);assert wanted in cart.text(),(role,'waits for the wrong console',cart.text())
    for state in ('running','stopped'):
     assert cart.get('running')==(state=='running'),state
     cart.hold(CHORD,20);cart.tick(60)
     assert 'Test menu' in cart.text() and not cart.get('running'),('No dialog from the return chord',role,state,cart.text())
-    cart.press('b',after=60);assert wanted in cart.text(),('Continue left the page',cart.text())
+    cart.press('b',after=60);assert 'Link stopped' in cart.row(4) and 'Stop ' in cart.row(17),('Continue left the page',cart.text())
   finally:cart.close()
 
 class Two:
@@ -83,7 +84,8 @@ def cable(rom,core):
  p=SameBoyPair(core,rom);p.tick(300)
  try:
   for i in range(2):
-   p.tap(i,'right');p.tap(i,'a',60)
+   for _ in range(place(variant_of(rom),'Link')):p.tap(i,'right')
+   p.tap(i,'a',60)
    for _ in range(3):p.tap(i,'down')
    p.tap(i,'a',60)
   p.tap(1,'right');p.tap(1,'start',30);p.tap(0,'start',300)
@@ -94,17 +96,46 @@ def cable(rom,core):
   assert [len(s) for s in seen]==[4,4],('The cable showed a broken pose, frames of each',[sorted(s.values()) for s in seen])
  finally:p.close()
 
+def states(rom,core):
+ """Live, held, stopped and the result each look different, on both consoles, before ten minutes and after."""
+ for late in (False,True):
+  link=Link(core,rom,'Game Boy Color',0);p=link.p
+  row=p.row;get=lambda i,name,size=1:link.get(p.ram()[i],name,size)
+  try:
+   p.tap(1,'a',30);p.tap(0,'a',300);p.tick(300)
+   if late:
+    for i in (0,1):p.poke(i,link.syms['_elapsed_seconds'],(598).to_bytes(2,'little'))
+    p.tick(300)
+   result='Pass' if late else 'Running'
+   def shows(i,title,photo,last):
+    assert row(i,4)[2:16].strip('# ').startswith(title) and (title!='Link' or 'held' not in row(i,4) and 'stopped' not in row(i,4)),(late,i,title,row(i,4))
+    assert ('Photo' in row(i,10) and 'both' in row(i,12))==photo and not any(row(i,y)[6:14].strip() for y in (9,11,13)),(late,i,title,[row(i,y) for y in range(8,15)])
+    assert last in row(i,17),(late,i,title,last,row(i,17))
+   for i in (0,1):shows(i,'Link',False,result)
+   p.tap(0,'b',30);shows(0,'Link held',True,result);shows(1,'Link',False,result)
+   # The picture stands still while the test goes on underneath.
+   at_hold=[row(0,y) for y in range(4,18)];counted=get(0,'good',4);p.tick(300)
+   assert get(0,'running') and get(0,'good',4)>counted+10 and get(1,'good',4)>counted+10,'Holding stopped the test'
+   assert [row(0,y) for y in range(4,18) if y not in (6,7)]==[line for y,line in zip(range(4,18),at_hold) if y not in (6,7)],('The held picture moved',at_hold,[row(0,y) for y in range(4,18)])
+   p.tap(0,'right',30);assert 'Link held' in row(0,4) and 'Photo both first' in row(0,15),(row(0,4),row(0,15));p.tap(0,'left',30)
+   p.tap(1,'b',30);shows(0,'Link held',True,result);shows(1,'Link held',True,result)
+   assert not get(0,'first_code') and not get(1,'first_code'),'Holding counted as a failure'
+   p.tap(0,'b',200);shows(0,'Link stopped',False,'Pass' if late else 'Stop ');assert not get(0,'running')
+   # The one still held keeps the picture taken while both ran, and shows the other's stop only when it stops too.
+   shows(1,'Link held',True,result);p.tap(1,'b',30);shows(1,'Link stopped',False,'Fail')
+  finally:link.close()
+
 def main():
  a=argparse.ArgumentParser();a.add_argument('--core',type=Path,required=True);a.add_argument('--rom',type=Path,default=ROMS['mbc5']);args=a.parse_args()
  failures=[]
  if '_nowait_int_handler' in symbols(args.rom):failures.append('An interrupt returns without waiting for a safe LCD mode')
  with concurrent.futures.ProcessPoolExecutor(min(4,os.cpu_count() or 1)) as pool:
-  runs={case.__name__:pool.submit(case,args.rom,args.core) for case in (alone,late_start,wrong_test,stalled,cable)}
+  runs={case.__name__:pool.submit(case,args.rom,args.core) for case in (alone,late_start,wrong_test,stalled,cable,states)}
   for name,run in runs.items():
    try:run.result();print(name,'passed',flush=True)
    except AssertionError as error:failures.append((name,error.args))
  for failure in failures:print(failure)
  assert not failures,f'{len(failures)} failed'
- print('Link: waits stay out of the readings, each end names what it waits for, the return chord opens the dialog, a stalled state is not a Pass, and the cable draws whole')
+ print('Link: waits stay out of the readings, each end names what it waits for, the return chord opens the dialog, a stalled state is not a Pass, a live, a held and a stopped screen differ before and after ten minutes, and the cable draws whole')
 
 if __name__=='__main__':main()

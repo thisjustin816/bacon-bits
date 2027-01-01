@@ -1,14 +1,12 @@
 """Draw original native-size instruments and menu cards."""
 from pathlib import Path
+from cards import CARDS,GUARDS
 from generated import write_generated
 from PIL import Image,ImageDraw
 ROOT=Path(__file__).resolve().parents[1]
-# Scenes 0 and 5-8 are the browser pages: 0 is page 1 with the Rumble card and
-# 7 page 1 with the Clock card, then 5, 6 and 8 are pages 2, 3 and 4.
-SCENES=9
-# Each release shows only its own first page, so a build carries only that
-# scene's data and the other number points at it.
-RELEASE_ONLY={0:'#ifndef BB_MBC3',7:'#ifdef BB_MBC3'}
+# Scenes 0 and 5-7 are the four browser pages, which follow the release's cards.
+SCENES=8
+PAGES=(0,5,6,7)
 def canvas():
  im=Image.new('P',(160,144),0);return im,ImageDraw.Draw(im)
 def chip(d,x,y):
@@ -70,52 +68,58 @@ def beam(d,x,y,phase):
  for i in range(3):
   r=6+i*4;cx=x+9+i*3
   d.arc((cx-r+3,y+10-r,cx+r+3,y+10+r),-42,42,fill=3 if i==phase%4 else 2,width=2)
-def picture(scene,phase):
+def cartridge(d,x,y,phase):
+ # Cart report: a cartridge whose label is a list, read one line at a time.
+ d.rectangle((x,y,x+25,y+23),fill=3);d.rectangle((x+2,y+2,x+23,y+21),fill=1);d.point((x+25,y),fill=0)
+ for i in range(3):d.line((x+6+i*5,y+3,x+9+i*5,y+3),fill=3)
+ d.rectangle((x+4,y+6,x+21,y+19),fill=3);d.rectangle((x+5,y+7,x+20,y+18),fill=0)
+ for i in range(3):d.rectangle((x+7,y+9+i*3,x+18-i*2,y+10+i*3),fill=2 if i==phase else 3)
+def banks(d,x,y,phase):
+ # Big ROM: a stack of banks, read by an arrow that jumps between far ones.
+ for i in range(6):d.rectangle((x+12,y+i*4,x+37,y+2+i*4),fill=3)
+ at=(0,4,1,5)[phase]*4+y+1
+ d.rectangle((x+14,at,x+35,at),fill=2)
+ for i in range(4):d.line((x+6+i,at-3+i,x+6+i,at+3-i),fill=2)
+ d.line((x,at,x+5,at),fill=2)
+def pad_and_faces(d,x,y,phase):
+ # D-pad at the left, A above and right of B, like the console.
+ d.rectangle((x+16,y+5,x+23,y+28),fill=3);d.rectangle((x+8,y+13,x+31,y+20),fill=3)
+ for bx,by in ((x+52,y+6),(x+40,y+15)):d.ellipse((bx,by,bx+11,by+11),fill=3);d.ellipse((bx+2,by+2,bx+9,by+9),fill=2)
+def checker(d,x,y,phase):
+ d.rectangle((x+17,y+5,x+56,y+27),fill=3);d.rectangle((x+20,y+8,x+53,y+24),fill=1)
+ for yy in range(y+8,y+24,4):
+  for xx in range(x+20,x+53,4):
+   if ((xx-x)//4+(yy-y)//4)&1:d.rectangle((xx,yy,min(xx+2,x+53),yy+2),fill=0)
+def lamp(d,x,y,phase):
+ d.ellipse((x+26,y+4,x+45,y+23),fill=3);d.ellipse((x+29,y+7,x+42,y+20),fill=2 if phase&1 else 1);d.line((x+32,y+11,x+32,y+14),fill=0,width=2);d.line((x+31,y+23,x+31,y+29),fill=3);d.line((x+40,y+23,x+40,y+29),fill=3)
+def printer(d,x,y,phase):
+ # A printer with a printed strip out of its slot; its lamp blinks.
+ d.rectangle((x+28,y+5,x+45,y+14),fill=0);d.rectangle((x+28,y+5,x+28,y+14),fill=1);d.rectangle((x+45,y+5,x+45,y+14),fill=1)
+ for yy in range(y+7,y+13,3):d.line((x+31,yy,x+42,yy),fill=2)
+ d.rectangle((x+20,y+14,x+53,y+27),fill=3);d.rectangle((x+22,y+16,x+51,y+18),fill=1);d.rectangle((x+46,y+21,x+49,y+23),fill=2 if phase&1 else 1)
+def shimmer(d,x,y,phase):
+ d.rectangle((x+22,y+6,x+49,y+25),fill=3);d.rectangle((x+24,y+8,x+47,y+23),fill=0)
+ for yy in range(y+9,y+23,2):
+  for xx in range(x+25,x+47,2):
+   if ((xx-x)//2+(yy-y)//2+(phase&1))&1:d.rectangle((xx,yy,xx+1,yy+1),fill=1)
+ d.rectangle((x+32,y+12,x+39,y+19),fill=2)
+def linked(d,x,y,phase):
+ # Two handhelds joined at the top, a byte moving along the cable.
+ pocket(d,x+6,y+6);pocket(d,x+54,y+6)
+ d.line((x+22,y+11,x+53,y+11),fill=3,width=2)
+ d.rectangle((x+26+phase*8,y+9,x+29+phase*8,y+12),fill=2)
+def levels(d,x,y,phase):
+ for j,h in enumerate([7,15,23,13,9]):d.rectangle((x+23+j*6,y+28-h,x+26+j*6,y+27),fill=2 if (j+phase)%3 else 3)
+# Each card's drawing, placed from the top left corner of its panel.
+ICONS={'Platform':lambda d,x,y,phase:chip(d,x+26,y+7),'Report':lambda d,x,y,phase:cartridge(d,x+24,y+5,phase),'Link':linked,
+ 'Rumble':lambda d,x,y,phase:motor(d,x+18,y+2,phase),'Clock':lambda d,x,y,phase:clock(d,x+25,y+3,phase),'Audio':levels,'Buttons':pad_and_faces,
+ 'Display':checker,'SRAM':lambda d,x,y,phase:memory(d,x+14,y+5,phase),'Burn in':lambda d,x,y,phase:flame(d,x+25,y+5,phase),'Cart LED':lamp,
+ 'Infrared':lambda d,x,y,phase:beam(d,x+14,y+5,phase),'Flicker':shimmer,'Printer':printer,'Slowdown':tracks,'Big ROM':lambda d,x,y,phase:banks(d,x+18,y+6,phase)}
+def picture(scene,phase,release='mbc5'):
  im,d=canvas()
- if scene==8:
-  panel(d,4,37);tracks(d,4,37,phase)
- elif scene in [0,5,6,7]:
-  for i,(x,y) in enumerate([(4,37),(82,37),(4,85),(82,85)]):
-   panel(d,x,y)
-   if scene==5:
-    if i==0:
-     # D-pad at the left, A above and right of B, like the console.
-     d.rectangle((x+16,y+5,x+23,y+28),fill=3);d.rectangle((x+8,y+13,x+31,y+20),fill=3)
-     for bx,by in ((x+52,y+6),(x+40,y+15)):d.ellipse((bx,by,bx+11,by+11),fill=3);d.ellipse((bx+2,by+2,bx+9,by+9),fill=2)
-    elif i==1:
-     d.rectangle((x+17,y+5,x+56,y+27),fill=3);d.rectangle((x+20,y+8,x+53,y+24),fill=1)
-     for yy in range(y+8,y+24,4):
-      for xx in range(x+20,x+53,4):
-       if ((xx-x)//4+(yy-y)//4)&1:d.rectangle((xx,yy,min(xx+2,x+53),yy+2),fill=0)
-    elif i==2:memory(d,x+14,y+5,phase)
-    else:flame(d,x+25,y+5,phase)
-   elif scene==6:
-    if i==0:
-     d.ellipse((x+26,y+4,x+45,y+23),fill=3);d.ellipse((x+29,y+7,x+42,y+20),fill=2 if phase&1 else 1);d.line((x+32,y+11,x+32,y+14),fill=0,width=2);d.line((x+31,y+23,x+31,y+29),fill=3);d.line((x+40,y+23,x+40,y+29),fill=3)
-    elif i==1:
-     beam(d,x+14,y+5,phase)
-    elif i==3:
-     # A printer with a printed strip out of its slot; its lamp blinks.
-     d.rectangle((x+28,y+5,x+45,y+14),fill=0);d.rectangle((x+28,y+5,x+28,y+14),fill=1);d.rectangle((x+45,y+5,x+45,y+14),fill=1)
-     for yy in range(y+7,y+13,3):d.line((x+31,yy,x+42,yy),fill=2)
-     d.rectangle((x+20,y+14,x+53,y+27),fill=3);d.rectangle((x+22,y+16,x+51,y+18),fill=1);d.rectangle((x+46,y+21,x+49,y+23),fill=2 if phase&1 else 1)
-    else:
-     d.rectangle((x+22,y+6,x+49,y+25),fill=3);d.rectangle((x+24,y+8,x+47,y+23),fill=0)
-     for yy in range(y+9,y+23,2):
-      for xx in range(x+25,x+47,2):
-       if ((xx-x)//2+(yy-y)//2+(phase&1))&1:d.rectangle((xx,yy,xx+1,yy+1),fill=1)
-     d.rectangle((x+32,y+12,x+39,y+19),fill=2)
-   elif i==0:chip(d,x+26,y+7)
-   elif i==1:
-    # Two handhelds joined at the top, a byte moving along the cable.
-    pocket(d,x+6,y+6);pocket(d,x+54,y+6)
-    d.line((x+22,y+11,x+53,y+11),fill=3,width=2)
-    d.rectangle((x+26+phase*8,y+9,x+29+phase*8,y+12),fill=2)
-   elif i==2:
-    if scene==7:clock(d,x+25,y+3,phase)
-    else:motor(d,x+18,y+2,phase)
-   else:
-    for j,h in enumerate([7,15,23,13,9]):d.rectangle((x+23+j*6,y+28-h,x+26+j*6,y+27),fill=2 if (j+phase)%3 else 3)
+ if scene in PAGES:
+  first=PAGES.index(scene)*4
+  for name,(x,y) in zip(CARDS[release][first:first+4],[(4,37),(82,37),(4,85),(82,85)]):panel(d,x,y);ICONS[name](d,x,y,phase)
  elif scene==1:
   # Each port is wired to its own leg with square corners, so every route can be followed.
   for y in (76,87):d.rectangle((62,y,98,y+2),fill=3)
@@ -147,31 +151,30 @@ def encode_tile(im,tx,ty):
 def array(name,data):return 'static const uint8_t '+name+'[]={'+','.join(map(str,data))+'};\n'
 def main():
  output='/* Generated original instrument drawings; tools/scenes.py. */\n'
- sizes=[]
- for scene in range(SCENES):
-  union=[bytes(16)];maps=[];rect=(0,4,20,13) if scene in [0,5,6,7,8] else (1,6,18,8)
+ def draw(scene,release='mbc5'):
+  union=[bytes(16)];maps=[];rect=(0,4,20,13) if scene in PAGES else (1,6,18,8)
   for phase in range(4):
-   im=picture(scene,phase);m=[]
+   im=picture(scene,phase,release);m=[]
    for y in range(rect[1],rect[1]+rect[3]):
     for x in range(rect[0],rect[0]+rect[2]):
      tile=encode_tile(im,x,y)
      if tile not in union:union.append(tile)
      m.append(0 if tile==bytes(16) else 112+union.index(tile)-1)
    maps.append(m)
-  assert len(union)-1<=120,(scene,len(union))
+  assert len(union)-1<=120,(scene,release,len(union))
   assert max(sum(a!=b for a,b in zip(old,new)) for old in maps for new in maps)<=32, "Animation update queue too small"
-  block=array('scene_tiles_'+str(scene),b''.join(union[1:]))
-  for phase,m in enumerate(maps):block+=array('scene_map_'+str(scene)+'_'+str(phase),m)
-  output+=RELEASE_ONLY[scene]+'\n'+block+'#endif\n' if scene in RELEASE_ONLY else block
-  sizes.append((len(union)-1,rect));print('scene',scene,'tiles',len(union)-1)
- # One sizes table serves both builds, so the two first pages must match in size.
- assert sizes[0]==sizes[7],(sizes[0],sizes[7])
- names=['scene_tiles_{}']+['scene_map_{}_'+str(f) for f in range(4)]
- output+='#ifdef BB_MBC3\n'+''.join(f'#define {n.format(0)} {n.format(7)}\n' for n in names)
- output+='#else\n'+''.join(f'#define {n.format(7)} {n.format(0)}\n' for n in names)+'#endif\n'
+  print('scene',scene,release if scene in PAGES else 'shared','tiles',len(union)-1)
+  return array('scene_tiles_'+str(scene),b''.join(union[1:]))+''.join(array('scene_map_'+str(scene)+'_'+str(phase),m) for phase,m in enumerate(maps)),(len(union)-1,*rect)
+ shared={}
+ for scene in range(SCENES):
+  if scene not in PAGES:block,shared[scene]=draw(scene);output+=block
+ for release,guard in GUARDS.items():
+  output+=guard+'\n';sizes=dict(shared)
+  for scene in PAGES:block,sizes[scene]=draw(scene,release);output+=block
+  output+='static const uint8_t scene_sizes['+str(SCENES)+'][5]={'+','.join('{'+','.join(map(str,sizes[i]))+'}' for i in range(SCENES))+'};\n'
+ output+='#endif\n'
  output+='static const uint8_t *const scene_tiles[]={'+','.join('scene_tiles_'+str(i) for i in range(SCENES))+'};\n'
  output+='static const uint8_t *const scene_maps['+str(SCENES)+'][4]={'+','.join('{'+','.join('scene_map_'+str(i)+'_'+str(f) for f in range(4))+'}' for i in range(SCENES))+'};\n'
- output+='static const uint8_t scene_sizes['+str(SCENES)+'][5]={'+','.join('{'+','.join(map(str,(n,*r)))+'}' for n,r in sizes)+'};\n'
  write_generated(ROOT/'src/scene_data.h',output)
 
 if __name__=='__main__':main()

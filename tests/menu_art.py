@@ -5,15 +5,15 @@ from PIL import Image
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from scenes import picture
+from cards import CARDS
 args=argparse.ArgumentParser();args.add_argument('--core',type=Path,required=True);args.add_argument('--rom',type=Path);a=args.parse_args()
 OUT=ROOT/'build/menu-art';OUT.mkdir(exist_ok=True)
 def pixel(v,x,y):
  t=v[0x1800+y//8*32+x//8];at=t*16+(y&7)*2;b=7-(x&7)
  return ((v[at]>>b)&1)|(((v[at+1]>>b)&1)<<1)
-def check_edges(v,page,context):
+def check_edges(v,cards,context):
  assert 103 not in [v[0x1800+y*32+x] for y in range(4,17) for x in range(20)],(context,"Extra menu cursor")
- # The fourth page holds one card.
- for card,(left,top) in enumerate([(4,37),(82,37),(4,85),(82,85)][:1 if page==3 else 4]):
+ for card,(left,top) in enumerate([(4,37),(82,37),(4,85),(82,85)][:cards]):
   assert all(pixel(v,x,top)==3 and pixel(v,x,top+43)==3 for x in range(left+2,left+72)),(context,card,"Card top or bottom erased")
   assert all(pixel(v,left,y)==3 and pixel(v,left+73,y)==3 for y in range(top+2,top+42)),(context,card,"Card side erased")
 def check_fill(v,card,model,context):
@@ -25,15 +25,18 @@ def check_fill(v,card,model,context):
  strips+=[(x,y) for x in range(left+1,left+73) for y in (top+1,top+2)]
  bare=[(x,y) for x,y in strips if pixel(v,x,y)==0]
  assert not bare,(context,card,'Focus fill left background pixels at',bare[:6])
+def corner(card):return (4,82)[card&1],(37,85)[card>>1]
+RELEASE={'':'mbc5','mbc3':'mbc3','mbc5-sram128':'sram128','mbc3-2m':'mbc3_large','mbc5-8m':'mbc5_large'}
 shots=[]
-for variant in ['', 'mbc3']:
+for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
  for model in ['Game Boy Color','Game Boy']:
   p=SameBoy(a.core,a.rom or ROOT/'build'/variant/'bacon-bits.gbc',model=model);events=[]
   def press(key):
    events.append({'frame':p.frame,'key':key,'held_frames':8,'released_frames':12});p.press(key)
   try:
    p.tick(600);palette={}
-   for page,scene in enumerate([7 if variant else 0,5,6,8]):
+   for page,scene in enumerate([0,5,6,7]):
+    names=CARDS[RELEASE[variant]][page*4:page*4+4];cards=len(names)
     if page:
      for _ in range(4):press('right')
      p.tick(60)
@@ -47,7 +50,7 @@ for variant in ['', 'mbc3']:
     palette.update({key:values.most_common(1)[0][0] for key,values in colours.items()})
     if model=="Game Boy Color":
      for index in range(4):palette.setdefault((3,index),palette[0,(1-index) if index<2 else index])
-    templates=[picture(scene,f) for f in range(4)]
+    templates=[picture(scene,f,RELEASE[variant]) for f in range(4)]
     for frame in range(64):
      p.tick();v=p.vram()
      for card,(left,top) in enumerate([(4,37),(82,37),(4,85),(82,85)]):
@@ -65,17 +68,17 @@ for variant in ['', 'mbc3']:
        p.image.save(OUT/'first-failing-frame.png')
        (OUT/'first-failing-input.json').write_text(json.dumps({'variant':variant,'model':model,'page':page,'card':card,'frame':frame})+'\n')
        raise AssertionError((variant,model,page,card,frame,'Mixed rasterized animation pose'))
-     check_edges(v,page,(variant,model,page,frame))
+     check_edges(v,cards,(variant,model,page,frame))
      check_fill(v,0,model,(variant,model,page,frame))
-     if page==1:
-      assert all(pixel(v,136,y)==3 for y in range(42,65)),'Checker crossed the display frame'
-     if page==2:
-      assert all(pixel(v,133,y)==3 for y in range(46,60)),'IR rays crossed the receiver outline'
+     if 'Display' in names:
+      x,y0=corner(names.index('Display'));assert all(pixel(v,x+54,y)==3 for y in range(y0+5,y0+28)),'Checker crossed the display frame'
+     if 'Infrared' in names:
+      x,y0=corner(names.index('Infrared'));assert all(pixel(v,x+51,y)==3 for y in range(y0+9,y0+23)),'IR rays crossed the receiver outline'
      if frame%16==0:shots.append(p.image.copy())
     # Focus each other card, then restore the first before changing pages.
-    for selected in range(1,4 if page<3 else 1):
-     press('right');check_edges(p.vram(),page,(variant,model,page,selected));check_fill(p.vram(),selected,model,(variant,model,page,selected))
-    for _ in range(3 if page<3 else 0):press('left')
+    for selected in range(1,cards):
+     press('right');check_edges(p.vram(),cards,(variant,model,page,selected));check_fill(p.vram(),selected,model,(variant,model,page,selected))
+    for _ in range(cards-1):press('left')
   except Exception as error:
    p.image.save(OUT/'first-failing-frame.png')
    (OUT/'first-failing-input.json').write_text(json.dumps({'variant':variant,'model':model,'frame':p.frame,'inputs':events,'failure':str(error)},indent=2)+'\n')
@@ -85,4 +88,4 @@ for variant in ['', 'mbc3']:
 board=Image.new('RGB',(4*164,((len(shots)+3)//4)*148),(227,219,200))
 for i,im in enumerate(shots):board.paste(im,(i%4*164,i//4*148))
 board.save(OUT/'all-cards-and-phases.png')
-print('All card icons passed complete map and raster poses, display containment and IR receiver outlines in CGB/DMG and both releases')
+print('All card icons passed complete map and raster poses, display containment and IR receiver outlines in CGB/DMG and every release')

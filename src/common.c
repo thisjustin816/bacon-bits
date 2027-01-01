@@ -1,5 +1,6 @@
 #include "bb.h"
 #include "crc_table.h"
+#include <version.h>
 #include <string.h>
 uint8_t bb_fast;
 char *ui_decimal(char *out,uint32_t n) {
@@ -56,6 +57,9 @@ void ui_field(uint8_t row,const char *label,const char *value,uint8_t selected) 
  ui_cell(1,y,selected?UI_CURSOR:0);ui_pad(2,y,label,9);ui_pad(11,y,value,8);
 }
 void ui_value(uint8_t row,const char *label,uint32_t value,uint8_t selected) {char s[11];if(value>99999999UL){ui_field(row,label,"99M+",selected);return;}ui_decimal(s,value);ui_field(row,label,s,selected);}
+/* Wait while the display is on a row or about to be, so that a word written
+   there next never shows half old and half new. */
+void ui_beam(uint8_t y) {y=y*8u-20u;while((uint8_t)(LY_REG-y)<28u);}
 /* The status sits in the bottom border as the title does in the top one.
    A shorter status puts back the border a longer one covered. */
 void ui_status(const char *text) {
@@ -71,13 +75,19 @@ void ui_corner(const char *text) {
  static uint16_t revision;static uint8_t shown;
  uint8_t n=strlen(text);
  if(revision!=ui_revision)shown=0;
- if(shown>n)fill_bkg_rect(17u-shown,UI_BOTTOM,shown-n,1,UI_CHROME+0);
- ui_cell(17u-n,UI_BOTTOM,0);ui_text(18u-n,UI_BOTTOM,text);ui_cell(18,UI_BOTTOM,0);
+ if(shown>n)fill_bkg_rect(17u-shown,UI_BOTTOM,shown-n+(n?0:2u),1,UI_CHROME+0);
+ if(n){ui_cell(17u-n,UI_BOTTOM,0);ui_text(18u-n,UI_BOTTOM,text);ui_cell(18,UI_BOTTOM,0);}
  shown=n;revision=ui_revision;
 }
+const char bb_version[]=BB_VERSION;
+void ui_version(uint8_t y) {ui_text(20u-sizeof(bb_version),y,bb_version);}
 /* A button bounces as it closes, so one released reading proves nothing: the
-   screen after a list would take the still-held button as a new press. */
-void ui_release(void) {uint8_t quiet=0;while(quiet<3u){vsync();quiet=joypad()?0:quiet+1u;}}
+   screen after a list would take the still-held button as a new press. One that
+   is still down after a second may never come up, so it counts as stuck. */
+void ui_release(void) {
+ uint8_t quiet=0,waited=0,key;
+ while(quiet<3u){vsync();key=joypad();if(!key){++quiet;continue;}quiet=0;if(++waited>=60u){bb_stuck|=key;bb_watch=1;}}
+}
 /* Left or Right held alone on a number presses again after 24 polls, then every
    6, then at every poll. Call it once a poll; number is 0 on any other row. */
 uint8_t ui_repeat(uint8_t key,uint8_t number) {
@@ -86,14 +96,33 @@ uint8_t ui_repeat(uint8_t key,uint8_t number) {
  if(polls<84u){++polls;return polls>=24u && polls%6u==0?key:0;}
  return key;
 }
-uint8_t ui_confirm(const char *message) {
- uint8_t key,old=0,yes=0;
- ui_screen("Confirm","");ui_text((20u-strlen(message))/2u,UI_FIELD,message);ui_text(5,9,"No");ui_text(5,12,"Yes");
- ui_release();
- for(;;){vsync();key=joypad();ui_cell(3,9,yes?0:UI_CURSOR);ui_cell(3,12,yes?UI_CURSOR:0);
-  if((key&~old)&(J_UP|J_DOWN))yes^=1u;
-  if((key&~old)&J_B){yes=0;break;}if((key&~old)&J_A)break;old=key;}
- ui_release();return yes;
+/* Some answers erase a save, so Yes takes one button pressed and let go by
+   itself: everything up for six frames, then A or Start alone, then everything
+   up for six frames more. The button stays down without a gap for six frames
+   where hold names it on the bottom line, and for one where hold is empty. A
+   shorter press is ignored. Two buttons down together, or any other button, put
+   the cursor back on No. */
+#define QUIET 6u
+#define STEADY 6u
+uint8_t ui_confirm(const char *message,const char *note,const char *more,const char *hold) {
+ uint8_t steady=*hold?STEADY:1u,key,n,old=0,yes=0,quiet=0,alone=0,down=0;
+ ui_screen("Confirm","");ui_text(2,UI_FIELD,message);ui_text(2,8,note);ui_text(2,10,more);ui_text(1,UI_DETAIL,hold);ui_text(5,12,"No");ui_text(5,14,"Yes");ui_cell(3,12,UI_CURSOR);
+ ui_release();bb_step=0;
+ for(;;){vsync();key=joypad();n=key&~old;old=key;
+  if((n&J_B) || bb_code){yes=0;break;}
+  if(!yes && (n&(J_A|J_START)))break;
+  if((key&(key-1u)) || (n&(J_LEFT|J_RIGHT|J_SELECT)) || (alone && (key&~alone)))alone=yes=0;
+  else if(n&(J_UP|J_DOWN))yes^=1u;
+  else if((n&(J_A|J_START)) && !alone && quiet==QUIET){alone=key;down=0;}
+  if(alone){
+   if(key){if(down<steady)++down;}
+   else if(down<steady)down=0;
+   if(!key && quiet==QUIET-1u){if(down==steady)break;alone=0;}
+  }
+  if(key)quiet=0;else if(quiet!=QUIET)++quiet;
+  ui_cell(3,12,yes?0:UI_CURSOR);ui_cell(3,14,yes?UI_CURSOR:0);
+ }
+ ui_release();bb_step=0;return yes;
 }
 uint16_t bb_rom_crc(uint8_t bank,uint16_t offset,uint16_t count,uint16_t crc) NONBANKED {
  uint8_t saved=CURRENT_BANK,value;uint16_t address;
@@ -105,6 +134,72 @@ uint16_t bb_rom_crc(uint8_t bank,uint16_t offset,uint16_t count,uint16_t crc) NO
  }
  SWITCH_ROM(saved);return crc;
 }
+/* Extends a CRC in BC over the 256 bytes from the page in DE, at 120 cycles a
+   byte against more than 1,000 for bb_rom_crc. Burn In keeps the slower one, whose
+   cost sets its load. */
+static uint16_t crc_page(const uint8_t *from,uint16_t crc) NONBANKED __naked {from;crc;__asm
+1$:
+ ld a,(de)
+ xor a,b
+ ld l,a
+ ld h,#0
+ add hl,hl
+ ld a,l
+ add a,#<(_crc_table)
+ ld l,a
+ ld a,h
+ adc a,#>(_crc_table)
+ ld h,a
+ ld a,(hl+)
+ ld h,(hl)
+ ld l,a
+ ld a,c
+ xor a,h
+ ld b,a
+ ld c,l
+ inc e
+ jr nz,1$
+ ret
+__endasm;}
+uint16_t bb_rom_page(uint8_t bank,uint8_t page,uint16_t crc) NONBANKED {
+ uint8_t saved=CURRENT_BANK;
+ /* These two pages hold bytes that the checksums leave out. */
+ if((!bank && page==1u) || (bank==7u && !page))return bb_rom_crc(bank,(uint16_t)page<<8,256,crc);
+ if(bank)SWITCH_ROM(bank);
+ crc=crc_page((const uint8_t *)((uint16_t)(bank?page+0x40u:page)<<8),crc);
+ SWITCH_ROM(saved);return crc;
+}
+/* MBC5 keeps the ninth bank bit in a register of its own; on MBC3 that address
+   is the bank register itself. */
+static void map_bank(uint16_t bank) NONBANKED {
+#ifndef BB_MBC3
+ *(volatile uint8_t *)0x3000u=bank>>8;
+#endif
+ SWITCH_ROM((uint8_t)bank);
+}
+/* 1 when a bank shows the same sample as own: 32 bytes, 64 apart, over 2 KiB
+   of the bank. Only the answer leaves this function, never the bytes. */
+uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED {
+ uint8_t saved=CURRENT_BANK,want[32],i,same=1;const uint8_t *from;
+ if(own)SWITCH_ROM(own);
+ from=(const uint8_t *)(own?0x4800u:0x0800u);for(i=0;i!=32u;++i){want[i]=*from;from+=64;}
+ map_bank(bank);
+ from=(const uint8_t *)0x4800u;for(i=0;i!=32u;++i){if(*from!=want[i])same=0;from+=64;}
+ map_bank(saved);return same;
+}
+#ifdef BB_LARGE
+uint16_t bb_large_page(uint16_t bank,uint8_t page,uint16_t crc) NONBANKED {
+ uint8_t saved=CURRENT_BANK;
+ map_bank(bank);crc=crc_page((const uint8_t *)((uint16_t)(page+0x40u)<<8),crc);map_bank(saved);return crc;
+}
+/* The bank number at an offset, or BB_ROM_BANKS when no number is there. It is
+   stored with its complement, so open or stuck data lines never pass for one. */
+uint16_t bb_large_tag(uint16_t bank,uint16_t offset) NONBANKED {
+ uint8_t saved=CURRENT_BANK;uint16_t n,check;
+ map_bank(bank);n=*(const uint16_t *)(0x4000u+offset);check=*(const uint16_t *)(0x4002u+offset);map_bank(saved);
+ return check==(uint16_t)~n && n<BB_ROM_BANKS?n:BB_ROM_BANKS;
+}
+#endif
 void bb_cpu(uint8_t fast) NONBANKED {
  uint8_t mask;
  if(_cpu!=CGB_TYPE){bb_fast=0;return;}
@@ -116,13 +211,14 @@ void bb_cpu(uint8_t fast) NONBANKED {
 
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen) {
  uint8_t i,pick=seen?0:1,key,old=0,n;
+ bb_step=0;
  ui_init();ui_frame(UI_BOTTOM,title,"");
  for(i=0;i<5;++i)ui_text(3,UI_FIELD+i*2,i?names[i]:(seen?"Continue":"Manual"));
  ui_cell(1,UI_FIELD+pick*2,UI_CURSOR);ui_text(1,UI_DETAIL,notes[pick]);ui_release();
  for(;;){vsync();key=joypad();n=key&~old;old=key;
-  if(n&J_B){pick=255;break;}if(n&J_A)break;
+  if(n&J_B){pick=255;break;}if(n&(J_A|J_START))break;
   if(n&(J_UP|J_DOWN)){ui_cell(1,UI_FIELD+pick*2,0);pick=(pick+((n&J_UP)?4u:1u))%5u;ui_cell(1,UI_FIELD+pick*2,UI_CURSOR);ui_line(UI_DETAIL,notes[pick]);}
- }ui_release();return pick;
+ }ui_release();bb_step=0;return pick;
 }
 
 uint16_t bb_frame(void) NONBANKED {uint16_t value;CRITICAL {value=sys_time;}return value;}
@@ -142,4 +238,57 @@ void bb_rumble_start(uint8_t frames) NONBANKED {rumble_frames=frames;rumble_phas
 void bb_rumble_stop(void) NONBANKED {CRITICAL{remove_VBL(rumble_tick);}bb_rumble_bit=0;*(volatile uint8_t *)0x4000u=bb_ram_bank;}
 
 #undef joypad
-uint8_t bb_joypad(void) NONBANKED {ui_reveal();return joypad();}
+/* Buttons as read, and those that count as stuck: joypad() leaves them out until
+   they come up, so a dead contact neither blocks a screen nor answers it. */
+uint8_t bb_raw,bb_stuck;
+/* Set while bb_stuck or bb_leaving needs more than the plain reading. */
+uint8_t bb_watch;
+/* Up, Up, Down, Down, Left, Right, Left, Right leaves any test without A, B,
+   Select or Start. Where bb_ask is set the test shows its own dialog, so the code
+   only sets bb_code; everywhere else B is pressed until the menu is back. */
+uint8_t bb_ask=1,bb_code,bb_leaving,bb_step;
+const bb_keep_t *bb_keep;
+/* Copies the settings aside, or back. Only the return dialog uses that buffer
+   otherwise, and it clears bb_keep first. */
+void bb_settings(uint8_t back) NONBANKED {
+ const bb_keep_t *k;uint8_t *to=saved_tiles,*at;uint8_t n;
+ if(!bb_keep)return;
+ for(k=bb_keep;(n=k->size)!=0;++k)for(at=k->at;n;--n,++at,++to)if(back)*at=*to;else *to=*at;
+}
+static void way_out(uint8_t before) {
+ static const uint8_t code[]={J_UP,J_UP,J_DOWN,J_DOWN,J_LEFT,J_RIGHT,J_LEFT,J_RIGHT};
+ static uint16_t last;
+ uint8_t pad=bb_raw&15u,pressed=bb_raw&~before;uint16_t now;
+ if(!pressed)return;
+ if(pressed&0xf0u){bb_step=0;return;}
+ now=bb_frame();if((uint16_t)(now-last)>120u)bb_step=0;last=now;
+ if(pad==code[bb_step]){
+  if(!bb_step)bb_settings(0);
+  if(++bb_step==sizeof(code)){bb_step=0;if(bb_ask)bb_code=1;else {bb_settings(1);bb_leaving=1;}}
+ }
+ /* A worn contact can close twice, so the last direction again changes nothing. */
+ else if(!bb_step || pad!=code[bb_step-1u]){bb_step=0;if(pad==J_UP){bb_step=1;bb_settings(0);}}
+}
+void bb_tap(uint8_t pad) NONBANKED {uint8_t before=bb_raw;bb_raw|=pad;way_out(before);}
+uint8_t bb_leave(void) NONBANKED {return bb_code || (bb_raw&0xf0u)==0xf0u;}
+static uint8_t reading(void) {
+ uint8_t raw,before=bb_raw;
+ ui_reveal();raw=joypad();
+ if(raw!=before){bb_raw=raw;way_out(before);
+  /* The settings are back, so the test must not see the last press. */
+  if(bb_leaving){bb_watch=1;return 0;}
+ }
+ return raw;
+}
+/* The answer while a button counts as stuck or the way out runs. */
+static uint8_t masked(void) {
+ static uint8_t up,turn;uint8_t raw;
+ /* Every B of the way out redraws a screen, which stays covered. */
+ if(bb_leaving)return (++turn&4u)?J_B:0;
+ bb_watch=bb_stuck;raw=reading();
+ if(!(bb_stuck&~raw))up=0;else if(++up==3u){up=0;bb_stuck&=raw;}
+ return raw&~bb_stuck;
+}
+/* Infrared stops reading its port while this runs, so an idle frame costs one
+   test here and one in reading(). */
+uint8_t bb_joypad(void) NONBANKED {return bb_watch?masked():reading();}

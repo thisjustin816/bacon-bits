@@ -6,6 +6,7 @@ slot is planted with another value first, so only the handler's store of the
 byte it read can leave $3C there.
 """
 from pathlib import Path
+from cart import place
 from pyboy import PyBoy
 import re,shutil,tempfile,sys
 ROOT=Path(__file__).resolve().parents[1];rom=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'build/bacon-bits.gbc'
@@ -28,7 +29,8 @@ with tempfile.TemporaryDirectory() as td:
    banks.append(p.memory[syms['__current_bank']]);p.register_file.A=BYTE
  try:
   p.tick(240,True)
-  if get('selected_test')==0:press('right');press('a');press('a')
+  while get('selected_test')!=place('mbc5','Link'):press('right')
+  press('a');press('a')
   press('left');press('down');press('right');assert not get('host') and get('profile')==0
   a=syms['_ui_scene'];p.hook_register(a>>16,a&65535,interrupt,None);p.hook_register(0,read_sb+2,received,None)
   press('start');p.tick(60,True)

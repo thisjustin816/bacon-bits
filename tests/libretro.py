@@ -84,9 +84,9 @@ class SameBoyPair(SameBoy):
  def input(self,port,device,index,button):return int(button in self.pads[port]) if port<2 else 0
  def tap(self,console,key,after=20):self.pads[console]={self.BUTTONS[key]};self.tick(8);self.pads[console]=set();self.tick(after)
  def screen(self,console):return self.image.crop((160*console,0,160*console+160,144))
- def ram(self):
-  """Each console's work RAM, C000 up. The core maps none of it for a linked
-  pair, so it comes from the BESS block in each half of a save state."""
+ def memory(self,field):
+  """A save state, and where one memory of each console starts in it. The core maps none of
+  a linked pair's memory, so it comes from the BESS block in each half of the state."""
   size=2*self.lib.retro_serialize_size();data=c.create_string_buffer(size)
   assert self.lib.retro_serialize(data,size)
   raw=data.raw;found=[];at=0
@@ -94,5 +94,17 @@ class SameBoyPair(SameBoy):
    if struct.unpack_from('<I',raw,at+4)[0]==0xd0:found.append(at+8)
    at+=4
   assert len(found)==2,('Expected one save state from each console',found)
-  between=found[1]-found[0];length,offset=struct.unpack_from('<II',raw,found[0]+0x98)
-  return [raw[offset+between*i:offset+between*i+length] for i in range(2)]
+  between=found[1]-found[0];length,offset=struct.unpack_from('<II',raw,found[0]+field)
+  return data,length,[offset+between*i for i in range(2)]
+ def ram(self):
+  """Each console's work RAM, C000 up."""
+  data,length,starts=self.memory(0x98);return [data.raw[at:at+length] for at in starts]
+ def row(self,console,y):
+  """One row of a console's screen as text."""
+  data,_,starts=self.memory(0xa0);at=starts[console]+0x1800+y*32
+  return ''.join(chr(t+32) if t<96 else '#' for t in data.raw[at:at+20])
+ def poke(self,console,address,value):
+  """Write bytes to a console's work RAM through a save state."""
+  data,_,starts=self.memory(0x98);at=starts[console]+address-0xc000;data[at:at+len(value)]=value
+  self.lib.retro_unserialize.argtypes=[c.c_void_p,c.c_size_t];self.lib.retro_unserialize.restype=c.c_bool
+  assert self.lib.retro_unserialize(data,len(data))

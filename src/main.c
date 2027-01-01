@@ -1,6 +1,7 @@
 #include "bb.h"
 #include "art.h"
 #include "logo.h"
+#include <version.h>
 #include <string.h>
 
 uint8_t selected_test,bb_keys,bb_raw_rumble;
@@ -17,7 +18,8 @@ void ui_cover(void) NONBANKED {
  SHOW_WIN;covered=1;
 }
 void ui_reveal(void) NONBANKED {if(covered){if(LY_REG<144u)vsync();HIDE_WIN;covered=0;}}
-static uint8_t saved_tiles[360], saved_attrs[360];
+uint8_t saved_tiles[360];
+static uint8_t saved_attrs[360];
 static palette_color_t saved_palette[4];
 static const palette_color_t breakfast[16] = {
  RGB(31,30,27),RGB(31,24,6),RGB(23,9,7),RGB(8,5,4),
@@ -26,34 +28,33 @@ static const palette_color_t breakfast[16] = {
  RGB(31,24,6),RGB(31,30,27),RGB(23,9,7),RGB(8,5,4)
 };
 #define BRAND_NAME "Bacon Bit Bench"
-#ifdef BB_MBC3
-#define CARD_2 "Clock"
-#else
-#define CARD_2 "Rumble"
+/* The tests in menu order, which tools/cards.py repeats for the art. The fourth
+   card is the one test only that release has; the 128 KiB release has neither a
+   clock nor a motor. An MBC3 cartridge has no light to drive. A large release
+   adds one card at the end. */
+enum {T_PLATFORM,T_REPORT,T_LINK,T_OWN,T_AUDIO,T_BUTTONS,T_DISPLAY,T_SRAM,T_BURN,T_LED,T_IR,T_FLICKER,T_PRINTER,T_SLOWDOWN,T_LARGE};
+typedef struct {const char *label;uint8_t test;} card_t;
+static const card_t cards[]={{"Platform",T_PLATFORM},{"Report",T_REPORT},{"Link",T_LINK},
+#if defined(BB_MBC3)
+{"Clock",T_OWN},
+#elif defined(BB_RUMBLE)
+{"Rumble",T_OWN},
 #endif
-#define CARD_0 "Platform"
-#define CARD_1 "Link"
-#define CARD_3 "Audio"
-#define CARD_4 "Buttons"
-#define CARD_5 "Display"
-#define CARD_6 "SRAM"
-#define CARD_7 "Burn in"
-#define CARD_8 "Cart LED"
-#define CARD_9 "Infrared"
-#define CARD_10 "Flicker"
-#define CARD_11 "Printer"
-#define CARD_12 "Slowdown"
-static const char * const labels[] = {CARD_0,CARD_1,CARD_2,CARD_3,CARD_4,CARD_5,CARD_6,CARD_7,CARD_8,CARD_9,CARD_10,CARD_11,CARD_12};
-#define CARDS ((uint8_t)(sizeof(labels)/sizeof(labels[0])))
-/* Menu-only punctuation slots hold half-cell shifts for odd-length labels.
-   ui_init reloads the complete font before entering any test or dialog. */
-static const uint8_t label_slots[]={1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,26,27,28,29,30,31,32,59,60};
-/* An odd label of n letters borrows n+1 slots; each browser page must fit. */
-#define LABEL_SLOTS(s) (((sizeof(s)-1u)&1u)?sizeof(s):0u)
-typedef char label_slots_fit[(LABEL_SLOTS(CARD_0)+LABEL_SLOTS(CARD_1)+LABEL_SLOTS(CARD_2)+LABEL_SLOTS(CARD_3)<=sizeof(label_slots)
- && LABEL_SLOTS(CARD_4)+LABEL_SLOTS(CARD_5)+LABEL_SLOTS(CARD_6)+LABEL_SLOTS(CARD_7)<=sizeof(label_slots)
- && LABEL_SLOTS(CARD_8)+LABEL_SLOTS(CARD_9)+LABEL_SLOTS(CARD_10)+LABEL_SLOTS(CARD_11)<=sizeof(label_slots)
- && LABEL_SLOTS(CARD_12)<=sizeof(label_slots))?1:-1];
+{"Audio",T_AUDIO},{"Buttons",T_BUTTONS},{"Display",T_DISPLAY},{"SRAM",T_SRAM},{"Burn in",T_BURN},
+#ifndef BB_MBC3
+{"Cart LED",T_LED},
+#endif
+{"Infrared",T_IR},{"Flicker",T_FLICKER},{"Printer",T_PRINTER},{"Slowdown",T_SLOWDOWN},
+#ifdef BB_LARGE
+{"Big ROM",T_LARGE},
+#endif
+};
+#define CARDS ((uint8_t)(sizeof(cards)/sizeof(cards[0])))
+/* Menu-only slots hold half-cell shifts for odd-length labels, n+1
+   for a label of n letters; tools/check_build.py checks that every page fits.
+   The period and the plus sign stay out of them, because the version uses them. ui_init reloads the
+   complete font before entering any test or dialog. */
+static const uint8_t label_slots[]={1,2,3,4,5,6,7,8,9,10,12,13,15,26,27,28,29,30,31,32,59,60,91,93};
 void ui_cell(uint8_t x,uint8_t y,uint8_t tile) {set_bkg_tile_xy(x,y,tile);}
 void ui_text(uint8_t x,uint8_t y,const char *s) {while(*s) ui_cell(x++,y,(uint8_t)*s++-32u);}
 /* On Color the header is the logo, drawn from VRAM bank 1; on monochrome
@@ -95,10 +96,10 @@ void ui_init(void) {
  ++ui_revision;
  uint8_t i;
  restore_header();
- HIDE_SPRITES;SHOW_BKG;
+ SHOW_BKG;SCX_REG=SCY_REG=0;VBK_REG=0;LCDC_REG|=0x10u;
+ /* Both take effect in one VBlank, so no sprite leaves its screen early. */
+ ui_cover();HIDE_SPRITES;
  if(!bb_raw_rumble)for(i=0;i!=40;++i)move_sprite(i,0,0);
- SCX_REG=SCY_REG=0;VBK_REG=0;LCDC_REG|=0x10u;
- ui_cover();
  if(_cpu==CGB_TYPE) set_bkg_palette(0,4,breakfast);
  BGP_REG=0xe4;
  /* Reloading unchanged tiles keeps the body blank for frames, so only what
@@ -121,20 +122,15 @@ static void menu_label(uint8_t item,const char *label,uint8_t *borrowed) {
  }
 }
 static void browser(uint8_t fresh) {
- uint8_t i,at,borrowed=0,group=selected_test/4u,scene=group==3?8:group==2?6:group==1?5:
-#ifdef BB_MBC3
- 7;
-#else
- 0;
-#endif
+ uint8_t i,at,borrowed=0,group=selected_test/4u,scene=group?group+4u:0;
  if(fresh)ui_init();
  ui_scene(scene,(uint8_t)(bb_frame()/12u)&3u);
  for(i=0;i<4;++i){
-  at=group*4u+i;if(at>=CARDS)continue;if(fresh)menu_label(i,labels[at],&borrowed);
+  at=group*4u+i;if(at>=CARDS)continue;if(fresh)menu_label(i,cards[at].label,&borrowed);
  }
  ui_focus(selected_test&3u,fresh);
  if(fresh){
-  fill_bkg_rect(0,17,20,1,0);ui_text(7,17,group==3?"4 of 4":group==2?"3 of 4":group==1?"2 of 4":"1 of 4");
+  fill_bkg_rect(0,17,20,1,0);ui_text(1,17,"v" BB_VERSION);ui_text(13,17,group==3?"4 of 4":group==2?"3 of 4":group==1?"2 of 4":"1 of 4");
   /* A redraw outlasts one animation pose, so show the current one when uncovering. */
   ui_scene(scene,(uint8_t)(bb_frame()/12u)&3u);ui_reveal();
  }
@@ -142,53 +138,86 @@ static void browser(uint8_t fresh) {
 
 /* Every test shares the font and frame tiles, so the modal only borrows map cells. */
 uint8_t bb_exit(void) NONBANKED {
- uint8_t keys,previous=0,choice=0,y,x,sprites;
+ uint8_t keys,previous=0,choice=0,x,sprites,quiet=0;const bb_keep_t *keep=bb_keep;
  bb_keys=joypad();
- if((bb_keys&(J_A|J_B|J_START|J_SELECT))!=(J_A|J_B|J_START|J_SELECT)) return 0;
- sprites=LCDC_REG&2u;HIDE_SPRITES;
+ if(!bb_leave())return 0;
+ /* The way out has moved settings, and the buffer that kept them is needed here. */
+ if(bb_code)bb_settings(1);
+ bb_keep=0;
  VBK_REG=0;get_bkg_tiles(0,0,20,18,saved_tiles);
  if(_cpu==CGB_TYPE) {
   VBK_REG=1;get_bkg_tiles(0,0,20,18,saved_attrs);VBK_REG=0;
-  vsync();for(x=0;x<8;++x) { BCPS_REG=56u+x; ((uint8_t *)saved_palette)[x]=BCPD_REG; }
+ }
+ /* From here the writes run down the screen ahead of the display, so no frame
+    shows part of the dialog. */
+ vsync();sprites=LCDC_REG&2u;HIDE_SPRITES;
+ if(_cpu==CGB_TYPE) {
+  for(x=0;x<8;++x) { BCPS_REG=56u+x; ((uint8_t *)saved_palette)[x]=BCPD_REG; }
   set_bkg_palette(7,1,breakfast);
+  VBK_REG=1;fill_bkg_rect(1,5,18,8,7);VBK_REG=0;
  }
  fill_bkg_rect(1,5,18,8,0);
- for(x=2;x<18;++x) {ui_cell(x,5,(UI_CHROME+0));ui_cell(x,12,(UI_CHROME+0));}
- ui_cell(1,5,(UI_CHROME+2));ui_cell(18,5,(UI_CHROME+3));ui_cell(1,12,(UI_CHROME+4));ui_cell(18,12,(UI_CHROME+5));
- for(y=6;y<12;++y) {ui_cell(1,y,(UI_CHROME+1));ui_cell(18,y,(UI_CHROME+1));}
- {const char *s="Continue";x=5;while(*s)ui_cell(x++,7,(uint8_t)*s++-32u);}
- {const char *s="Test menu";x=5;while(*s)ui_cell(x++,10,(uint8_t)*s++-32u);}
- if(_cpu==CGB_TYPE){VBK_REG=1;fill_bkg_rect(1,5,18,8,7);VBK_REG=0;}
+ fill_bkg_rect(2,5,16,1,UI_CHROME+0);ui_cell(1,5,(UI_CHROME+2));ui_cell(18,5,(UI_CHROME+3));
+ fill_bkg_rect(1,6,1,6,UI_CHROME+1);fill_bkg_rect(18,6,1,6,UI_CHROME+1);ui_cell(3,6,UI_CURSOR);
+ {const char *s="Continue";x=5;while(*s)ui_cell(x++,6,(uint8_t)*s++-32u);}
+ {const char *s="Test menu";x=5;while(*s)ui_cell(x++,8,(uint8_t)*s++-32u);}
+ /* The way out needs only the D-pad, so the dialog takes an answer from it. */
+ ui_text(3,11,"A or Right");
+ fill_bkg_rect(2,12,16,1,UI_CHROME+0);ui_cell(1,12,(UI_CHROME+4));ui_cell(18,12,(UI_CHROME+5));
  ui_release();
  for(;;) {
-  ui_cell(3,7,choice?0:UI_CURSOR);ui_cell(3,10,choice?UI_CURSOR:0);
+  ui_cell(3,6,choice?0:UI_CURSOR);ui_cell(3,8,choice?UI_CURSOR:0);
   vsync();keys=joypad();
   if((keys&~previous)&(J_UP|J_DOWN))choice^=1;
   if((keys&~previous)&J_B){choice=0;break;}
-  if((keys&~previous)&J_A)break;
+  if((keys&~previous)&(J_A|J_START))break;
+  /* Rolling on over the D-pad after the last press must not answer. */
+  if(keys==J_RIGHT && quiet==20u)break;
+  if(keys&~(J_UP|J_DOWN))quiet=0;else if(quiet!=20u)++quiet;
   previous=keys;
  }
- ui_release();
- set_bkg_tiles(0,0,20,18,saved_tiles);
- if(_cpu==CGB_TYPE){VBK_REG=1;set_bkg_tiles(0,0,20,18,saved_attrs);VBK_REG=0;vsync();set_bkg_palette(7,1,saved_palette);}
+ ui_release();vsync();
+ if(_cpu==CGB_TYPE){set_bkg_palette(7,1,saved_palette);VBK_REG=1;set_bkg_tiles(0,5,20,8,saved_attrs+100);VBK_REG=0;}
+ set_bkg_tiles(0,5,20,8,saved_tiles+100);
  if(sprites)SHOW_SPRITES;
- bb_keys=0;return choice;
+ bb_keys=0;bb_code=bb_step=0;bb_keep=keep;return choice;
 }
 
+/* The assembly program's state starts here. Bytes 0 to 5 and 24 to 30 are the
+   settings and the pattern, kept until the console is off; the rest belongs to
+   one run. */
+#define RUMBLE_STATE ((uint8_t *)0xc000u)
+static uint8_t rumble_kept[13],rumble_seen;
+static const bb_keep_t rumble_keeps[]={{(uint8_t *)0xC000,6},{(uint8_t *)0xC018,7},{0,0}};
+void rumble_recall(void) NONBANKED {
+ if(rumble_seen){memcpy(RUMBLE_STATE,rumble_kept,6);memcpy(RUMBLE_STATE+24,rumble_kept+6,7);}
+}
 /* The assembly diagnostic polls its timer with interrupts disabled. */
 uint8_t rumble_gate(void) NONBANKED {
  uint8_t leave;
  set_interrupts(VBL_IFLAG);enable_interrupts();
  leave=bb_exit();
+ if(leave){memcpy(rumble_kept,RUMBLE_STATE,6);memcpy(rumble_kept+6,RUMBLE_STATE+24,7);rumble_seen=1;}
  disable_interrupts();IE_REG=0;
  return leave;
+}
+/* Called on every pass of its idle loop, never while the motor is timed: keeps
+   the stuck buttons up to date and follows the D-pad's way out. */
+uint8_t rumble_poll(void) NONBANKED {
+ static uint8_t passes;
+ joypad();
+#ifdef BB_RUMBLE
+ if(++passes==128u){passes=0;rumble_hint();}
+#endif
+ return bb_code;
 }
 void rumble_draw_gate(void) NONBANKED {
  set_interrupts(VBL_IFLAG);enable_interrupts();rumble_view();disable_interrupts();IE_REG=0;
 }
+#ifdef BB_RUMBLE
 /* The assembly program may load its own tiles, so restore every UI tile around it. */
 static void rumble_run(void) {
- bb_tiles_dirty=UI_TILES_ALL;rumble_ui_reset();bb_raw_rumble=1;
+ bb_tiles_dirty=UI_TILES_ALL;rumble_ui_reset();bb_raw_rumble=bb_ask=1;bb_keep=rumble_keeps;
  SWITCH_ROM(3);
  ((void (*)(void))0x4000u)();
  bb_raw_rumble=0;bb_tiles_dirty=UI_TILES_ALL;TAC_REG=0;SC_REG=0;
@@ -196,33 +225,51 @@ static void rumble_run(void) {
  set_interrupts(VBL_IFLAG);enable_interrupts();
  SWITCH_ROM(1);
 }
+#endif
+static void run_test(void) {
+ switch(cards[selected_test].test){
+ case T_PLATFORM:platform_run();break;
+ case T_REPORT:report_run();break;
+ case T_LINK:link_run();break;
+#if defined(BB_MBC3)
+ case T_OWN:rtc_run();break;
+#elif defined(BB_RUMBLE)
+ case T_OWN:rumble_run();break;
+#endif
+ case T_AUDIO:audio_run();break;
+ case T_BUTTONS:buttons_run();break;
+ case T_DISPLAY:display_run();break;
+ case T_SRAM:sram_run();break;
+ case T_BURN:burn_run();break;
+#ifndef BB_MBC3
+ case T_LED:led_run();break;
+#endif
+ case T_IR:ir_run();break;
+ case T_FLICKER:flicker_run();break;
+ case T_PRINTER:printer_run();break;
+#ifdef BB_LARGE
+ case T_LARGE:large_run();break;
+#endif
+ default:slowdown_run();
+ }
+}
 void main(void) {
- uint8_t keys,previous=0,pressed,phase=255,last_group=0;
+ /* A button that is down already, stuck or still held, opens nothing until it
+    has been let go. */
+ uint8_t keys,previous=255,pressed,phase=255,last_group=0;
  NR52_REG=0;
  /* Nothing else writes tile data to VRAM bank 1, so the logo loads once.
     Without a boot ROM the LCD starts with $9000 tile addressing, so select
     $8000 first or the tiles land where the map never reads them. */
  LCDC_REG|=0x10u;
- if(_cpu==CGB_TYPE){if(LCDC_REG&0x80u)vsync();set_bkg_palette(0,4,breakfast);VBK_REG=1;set_bkg_data(0,BB_LOGO_TILES,bb_logo_tiles);VBK_REG=0;}
- DISPLAY_ON;
+ /* The LCD stays off until the first screen is drawn, so none of it shows
+    half done. ui_init() turns it on. */
+ if(LCDC_REG&0x80u)DISPLAY_OFF;
+ if(_cpu==CGB_TYPE){set_bkg_palette(0,4,breakfast);VBK_REG=1;set_bkg_data(0,BB_LOGO_TILES,bb_logo_tiles);VBK_REG=0;}
  browser(1);
 #ifdef BB_AUTORUN
  selected_test=BB_AUTORUN;
- if(selected_test==0)platform_run();
- else if(selected_test==1)link_run();
- else if(selected_test==2) {
-#ifdef BB_MBC3
- rtc_run();
-#else
- rumble_run();
-#endif
- }
- else if(selected_test==3)audio_run();
-   else if(selected_test==4)buttons_run();
-   else if(selected_test==5)display_run();
-   else if(selected_test==6)sram_run();
-   else if(selected_test==7)burn_run();
-   else if(selected_test==8)led_run();else if(selected_test==9)ir_run();else if(selected_test==10)flicker_run();else if(selected_test==11)printer_run();else slowdown_run();
+ run_test();
  browser(1);
 #endif
  for(;;) {
@@ -234,24 +281,11 @@ void main(void) {
   }
   last_group=selected_test/4u;
   if(phase!=((uint8_t)(bb_frame()/12u)&3u)){phase=(uint8_t)(bb_frame()/12u)&3u;browser(0);}
-  if(pressed&J_A) {
+  /* Start opens a card too, for a console whose A is dead or stuck. */
+  if(pressed&(J_A|J_START)) {
    ui_release();NR52_REG=0;
-   if(selected_test==0)platform_run();
-   else if(selected_test==1)link_run();
-   else if(selected_test==2) {
-#ifdef BB_MBC3
- rtc_run();
-#else
- rumble_run();
-#endif
- }
-   else if(selected_test==3)audio_run();
-   else if(selected_test==4)buttons_run();
-   else if(selected_test==5)display_run();
-   else if(selected_test==6)sram_run();
-   else if(selected_test==7)burn_run();
-   else if(selected_test==8)led_run();else if(selected_test==9)ir_run();else if(selected_test==10)flicker_run();else if(selected_test==11)printer_run();else slowdown_run();
-   NR52_REG=0;browser(1);previous=0;
+   bb_ask=bb_code=bb_step=0;run_test();bb_ask=1;bb_leaving=0;bb_keep=0;
+   NR52_REG=0;browser(1);previous=255;
   }
  }
 }

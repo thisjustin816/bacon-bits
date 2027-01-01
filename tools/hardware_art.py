@@ -4,6 +4,7 @@ from generated import write_generated
 from PIL import Image,ImageDraw
 from scenes import encode_tile,array
 ROOT=Path(__file__).resolve().parents[1]
+SCENES=6
 def picture(scene,phase):
  im=Image.new('P',(160,144),0);d=ImageDraw.Draw(im)
  if scene==0:
@@ -22,16 +23,16 @@ def picture(scene,phase):
   for x,y in [(43,67),(43,101),(25,84),(59,84)]:d.rectangle((x,y,x+2,y+2),fill=3)
   d.line((44,85,44,71),fill=3,width=2);end=[(57,85),(44,98),(31,85),(44,72)][phase&3];d.line((44,85,*end),fill=2,width=2)
  else:
-  # A memory chip whose window holds the bank markers: one row of four in scene 3, two in scene 4.
-  tall=8 if scene==4 else 0;top=72;bottom=96+tall
-  for i in range(5):
+  # A memory chip whose window holds the bank markers: one row of four in scene 3, two in scene 4, four in scene 5.
+  tall=[0,8,24][scene-3];top=56 if scene==5 else 72;bottom=top+24+tall
+  for i in range(SCENES):
    for yy in (top-5,bottom+1):d.rectangle((18+i*11,yy,21+i*11,yy+4),fill=3)
   d.rectangle((13,top,70,bottom),fill=3);d.rectangle((15,top+2,68,bottom-2),fill=1)
   d.rectangle((15,top+9+tall//2,18,top+14+tall//2),fill=3)
   d.rectangle((21,top+5,58,bottom-6),fill=3);d.rectangle((23,top+7,56,bottom-8),fill=0)
  return im
 out='/* Generated original component drawings; tools/hardware_art.py. */\n';sizes=[]
-for scene in range(5):
+for scene in range(SCENES):
  union=[bytes(16)];maps=[]
  for phase in range(4):
   im=picture(scene,phase);m=[]
@@ -49,7 +50,7 @@ for scene in range(5):
   name='hardware_map_'+str(scene)+'_'+str(phase);first=maps.index(m)
   out+=array(name,m) if first==phase else f'#define {name} hardware_map_{scene}_{first}\n'
  print('hardware',scene,'tiles',len(union)-1)
-out+='static const uint8_t *const hardware_tiles[]={'+','.join('hardware_tiles_'+str(i) for i in range(5))+'};\n'
-out+='static const uint8_t *const hardware_maps[5][4]={'+','.join('{'+','.join('hardware_map_'+str(i)+'_'+str(f) for f in range(4))+'}' for i in range(5))+'};\n'
+out+='static const uint8_t *const hardware_tiles[]={'+','.join('hardware_tiles_'+str(i) for i in range(SCENES))+'};\n'
+out+='static const uint8_t *const hardware_maps['+str(SCENES)+'][4]={'+','.join('{'+','.join('hardware_map_'+str(i)+'_'+str(f) for f in range(4))+'}' for i in range(SCENES))+'};\n'
 out+=array('hardware_sizes',sizes)
 write_generated(ROOT/'src/hardware_data.h',out)

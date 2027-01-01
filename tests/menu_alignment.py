@@ -1,12 +1,13 @@
-"""Check centered label pixels, card borders and font restoration in both mappers."""
+"""Check centered label pixels, card borders and font restoration in every release."""
 from pathlib import Path
 import re,shutil,sys,tempfile
+from cart import ORDER,variant_of
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from lettering import GLYPHS,tiles
 from header import pyboy_header,vram_header
 rom_override=Path(sys.argv[1]) if len(sys.argv)>1 else None
-for variant in ['', 'mbc3']:
+for variant in ['', 'mbc3', 'mbc5-sram128', 'mbc3-2m', 'mbc5-8m']:
  rom=rom_override or ROOT/'build'/variant/'bacon-bits.gbc'
  for cgb in [True,False]:
   with tempfile.TemporaryDirectory() as td:
@@ -18,8 +19,7 @@ for variant in ['', 'mbc3']:
    try:
     p.tick(240,True)
     assert pyboy_header(p,cgb),(variant,cgb,'Header missing over the menu')
-    clock=rom.read_bytes()[0x147]==0x10
-    pages=[['Platform','Link','Clock' if clock else 'Rumble','Audio'],['Buttons','Display','SRAM','Burn in'],['Cart LED','Infrared','Flicker','Printer'],['Slowdown']]
+    order=ORDER[variant_of(rom)];pages=[order[i:i+4] for i in range(0,len(order),4)]
     for page,labels in enumerate(pages):
      for i,label in enumerate(labels):
       center=120 if i&1 else 40;start=center-len(label)*4;y=120 if i&2 else 72
@@ -28,9 +28,8 @@ for variant in ['', 'mbc3']:
       assert actual==expected,(variant,cgb,page,label,'Label is not centered or shares a border')
      # Lower cards must have their bottom border, including the row below the text.
      if len(labels)>2:assert all(ink(x,128) for x in range(8,76)),(variant,cgb,'Missing lower border')
-     # The fourth page holds one card and nothing else.
-     # The card and its focus border end on line 81.
-     else:assert not any(ink(x,y) for y in range(32,136) for x in range(84,160)) and not any(ink(x,y) for y in range(83,136) for x in range(0,84)),(variant,cgb,'Ink beside or below the only card')
+     # The fourth page holds one row of cards, which ends with its focus border on line 81.
+     else:assert not any(ink(x,y) for y in range(83,136) for x in range(160)) and (len(labels)==2 or not any(ink(x,y) for y in range(32,83) for x in range(84,160))),(variant,cgb,'Ink beside or below the last cards')
      if page<3:
       for _ in range(4):press('right')
     # Entering IR restores every punctuation tile borrowed by the launcher.
@@ -40,4 +39,4 @@ for variant in ['', 'mbc3']:
     p.screen.image.save(ROOT/'build'/f'menu-font-restored-{variant or "mbc5"}-{cgb}.png')
    finally:p.stop(save=False)
  if rom_override:break
-print('Mixed-case labels, centered pixels, complete card borders and restored test font passed for CGB/DMG and both mappers')
+print('Mixed-case labels, centered pixels, complete card borders and restored test font passed for CGB/DMG and every release')

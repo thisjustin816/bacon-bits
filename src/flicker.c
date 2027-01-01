@@ -49,8 +49,9 @@ static void actor(void) {
 }
 static void prepare(void) {
  uint8_t n=2,t,phase,x,y,k,lo,hi,c,tile[16],row[20],count;
- /* The full view replaces the settings map and the cover map. */
- flicker_ready=0;++ui_revision;HIDE_SPRITES;HIDE_WIN;SCX_REG=SCY_REG=0;VBK_REG=0;bb_cover_dirty=bb_header_dirty=1;
+ /* The full view replaces the settings map and the cover map. The LCD is off
+    meanwhile: its tiles, maps and palettes change in steps. */
+ DISPLAY_OFF;flicker_ready=0;++ui_revision;HIDE_SPRITES;HIDE_WIN;SCX_REG=SCY_REG=0;VBK_REG=0;bb_cover_dirty=bb_header_dirty=1;
  if(flicker_pattern==2){n=flicker_cell;if(!(n&1u))n>>=1;if(!(n&1u))n>>=1;}
  if(flicker_pattern==3)n=1;
  count=n*n;
@@ -71,11 +72,10 @@ static void prepare(void) {
   set_tiles(0,y,20,1,(uint8_t *)(phase?0x9c00:0x9800),row);
   if(_cpu==CGB_TYPE){for(x=0;x<20;++x)row[x]=0;VBK_REG=1;set_tiles(0,y,20,1,(uint8_t *)(phase?0x9c00:0x9800),row);VBK_REG=0;}
  }
-  if(!k){palettes();vsync();LCDC_REG|=8u;}
  }
  flicker_phase=flicker_lead;flicker_elapsed=0;flicker_ticks=0;
  flicker_x=64;flicker_y=52;flicker_paused=0;
- vsync();LCDC_REG=(LCDC_REG&~8u)|(flicker_phase?8u:0);actor();flicker_ready=1;
+ palettes();LCDC_REG=(LCDC_REG&~8u)|(flicker_phase?8u:0);actor();DISPLAY_ON;flicker_ready=1;
 }
 static void advance(void) {
  uint8_t cycle=0,limit=flicker_compare?96:120;
@@ -118,15 +118,18 @@ static void settings(uint8_t page,uint8_t sel) {
  if(!page){end=ui_decimal(v,flicker_a);*end++='/';end=ui_decimal(end,flicker_b);*end++=' ';*end++='f';*end++='r';*end++=' ';*end++=' ';end=ui_decimal(end,100u*flicker_a/(flicker_a+flicker_b));*end++='%';*end++=' ';*end++='d';*end++='u';*end++='t';*end++='y';*end=0;ui_line(UI_DETAIL,v);}
  if(page==2)ui_line(UI_DETAIL,flicker_cycle?"Speed px/cycle":"Speed px/frame");
 }
+/* Leaves the LCD off; redrawing the settings turns it on again. */
 static void stop(void) {
- vsync();HIDE_SPRITES;LCDC_REG&=~8u;SCX_REG=SCY_REG=0;VBK_REG=0;
+ DISPLAY_OFF;HIDE_SPRITES;LCDC_REG&=~8u;SCX_REG=SCY_REG=0;VBK_REG=0;
  flicker_running=flicker_ready=flicker_paused=0;
 }
 static uint8_t adjust(uint8_t v,int8_t step,uint8_t low,uint8_t high) {
  if(step>0 && v<high)++v;if(step<0 && v>low)--v;return v;
 }
+static const bb_keep_t keeps[]={KEEP(flicker_pattern),KEEP(flicker_a),KEEP(flicker_b),KEEP(flicker_lead),KEEP(flicker_cycle),KEEP(flicker_speed),KEEP(flicker_axis),KEEP(flicker_cell),KEEP(flicker_pair),KEEP(flicker_level_a),KEEP(flicker_level_b),KEEP(flicker_compare),{0,0}};
 void flicker_run(void) BANKED {
  uint8_t key,raw,candidate=0,old=0,press,page=0,sel=0,preset;int8_t step;
+ bb_keep=keeps;
  preset=ui_presets("Flicker presets",presets,notes,seen);if(preset==255)return;seen=1;
  if(preset){
   flicker_pattern=preset-1;flicker_a=flicker_b=flicker_cell=1;flicker_lead=flicker_cycle=flicker_axis=0;
@@ -145,7 +148,7 @@ void flicker_run(void) BANKED {
   }
   if(flicker_running){
    if(press&J_B){stop();settings(page,sel);continue;}
-   if(press&J_A)flicker_paused^=1;
+   if(press&(J_A|J_START))flicker_paused^=1;
    if(!flicker_paused || (press&J_RIGHT))advance();
    continue;
   }
@@ -159,6 +162,6 @@ void flicker_run(void) BANKED {
    if(page==2){if(sel==0)flicker_pattern=(flicker_pattern+4u+step)%4u;else if(sel==1)flicker_speed=adjust(flicker_speed,step,0,8);else if(sel==2)flicker_axis=(flicker_axis+3u+step)%3u;else flicker_cell=adjust(flicker_cell,step,1,8);}
    if(page==3){if(sel==0 && _cpu==CGB_TYPE)flicker_pair=(flicker_pair+3u+step)%3u;else if(sel==1)flicker_level_a=adjust(flicker_level_a,step,0,_cpu==CGB_TYPE?31:3);else if(sel==2)flicker_level_b=adjust(flicker_level_b,step,0,_cpu==CGB_TYPE?31:3);else if(sel==3)flicker_compare^=1;}
   }
-  if(press&J_A){flicker_running=1;prepare();}else if(press)settings(page,sel);
+  if(press&(J_A|J_START)){flicker_running=1;prepare();}else if(press)settings(page,sel);
  }
 }

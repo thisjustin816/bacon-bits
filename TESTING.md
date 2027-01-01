@@ -1,6 +1,6 @@
 # Cartridge verification
 
-Build both mapper variants, then run the complete suite:
+Build every release, then run the complete suite:
 
 ```sh
 make releases
@@ -10,9 +10,9 @@ python tests/run.py --core /path/to/sameboy_libretro.so
 Export `GBDK_HOME` for the subprocess builds. Use the Python environment with
 PyBoy 2.8.1, Pillow and NumPy installed. `--jobs` sets concurrency. Each suite
 has a timeout and a separate `build/verify-*.log`; `build/verification.json`
-records exit statuses, the SHA-256 of both ROMs, and any suites not run.
+records exit statuses, the SHA-256 of each ROM, and any suites not run.
 Without `--core` the SameBoy suites are listed as not run, and the run is not
-a full verification. Both mapper builds receive the header, bank, symbol,
+a full verification. Every build receives the header, bank, symbol,
 tile-budget, CRC and screen-text width checks.
 
 The runner records each suite's pass in `build/verification-progress.json` as it
@@ -24,11 +24,11 @@ suites it resumed rather than ran. Without `--resume` every suite runs.
 
 The Verify workflow runs the whole suite on pull requests that change more than
 Markdown or `LICENSE`, and from the Actions page, not on pushes to `main`. It
-builds both ROMs and the SameBoy core once, then runs the suites in parallel
+builds the ROMs and the SameBoy core once, then runs the suites in parallel
 jobs: the fast ones in four slices (`--shard K/4`) and each slow suite alone.
 `--list` prints the suites a run would start. The Verification job merges the
 shards' `verification.json` files and fails unless every suite ran once and
-passed, all on one pair of ROM hashes. Each shard's logs are kept as an artifact
+passed, all on one set of ROM hashes. Each shard's logs are kept as an artifact
 for 14 days. These are PyBoy and SameBoy results, not hardware.
 
 Verify does not block a merge, so read its result on every pull request that
@@ -49,17 +49,48 @@ with `make -j1`: the parallel build can race on a helper program.
 | Audio | Compiled APU calls and ordinary UI inputs; frequencies, clocks, waveform bytes, levels, stereo samples, mute, bursts and input responsiveness | Speaker/headphone response and audible artifacts |
 | Buttons | Counts, short presses, hold durations, diagonals, opposing inputs, confirmations, live D-pad graphics, retained counters, on-screen hints, the loop's poll rate, and staged or simultaneous return chords on every page | Contacts, physical bounce and combinations the emulator filters |
 | Display | All seven default patterns checked as pixels, including checker parity, stripe spacing, scroll columns and ramp bands; preparation preserves font tiles on every sampled frame; flicker phases of 1, 2 and 30 frames measured frame by frame on the screen and in the palette registers, with no phase change inside a frame; controls during the full view | Panel faults, response time, color accuracy and motion appearance |
-| SRAM | All patterns, confirmation defaults, bank limits, power cycling, injected data errors, copied bank tags and damaged records | Cartridge retention, banking and electrical reliability |
-| Burn in | Complete ROM checksums, an altered ROM, retained first-error details, duration, CPU switching and cleanup; scratch and SRAM paths run in the cartridge; motor pulse width and spacing at every load from SameBoy's rumble output; RTC watch and redraw cadence at every load | Sustained hardware stability under load |
+| SRAM | All patterns, 1 to 16 banks, confirmation defaults, bank limits, power cycling, no pass before the ROM starts again, injected data errors, copied bank tags and damaged records | Cartridge retention, banking and electrical reliability |
+| Burn in | Complete ROM checksums, an altered ROM, retained first-error details, duration, CPU switching and cleanup; work RAM and SRAM paths run in the cartridge; motor pulse width and spacing at every load from SameBoy's rumble output; RTC watch and redraw cadence at every load | Sustained hardware stability under load |
 | Clock (MBC3) | Live tick, held latch, halt, rollover, confirmation, journal recovery and restoration in PyBoy; halt/restore in SameBoy; displayed change counters | Battery-backed accuracy and long-term retention |
-| Cartridge LED (MBC5) | Actual compiled 24-bit command order, idle output, primary-color commands and OFF cleanup | Compatible cartridge protocol and visible light output |
+| Cart LED (MBC5) | Actual compiled 24-bit command order, idle output, primary-color commands and OFF cleanup | Compatible cartridge protocol and visible light output |
 | Infrared | Compiled edge-cycle counts, burst count, presets, receiver controls, mode-switch text and cleanup; two benches in one harness, one sending each transmit preset and the other counting every pulse at three frame offsets | Optical transmission and reception between real devices: receiver response, range and ambient light |
 | Flicker | Every-frame phase cadence, duty, movement, pause/step, reference stability, OAM DMA and cleanup in both emulators | Panel blending and perceived flicker |
 | Slowdown | Every update's burn length, and the lag frames counted by the VBlank handler, by the gaps between wakes and by the HALT test at the VBlank vector, against a table from the cycle arithmetic: Steady from 75% to 200%, Pulse, Ramp, double speed and DMG; the lag thresholds; the readout handler's cycles with any counts, inside VBlank; each burn's cycles; presets, row limits, the frame limit and cleanup after every exit; SameBoy's two counts against the same table | The counts on a console, where the cycle arithmetic should hold but has not been checked; a host's own dropped frames, which the cartridge cannot see |
-| Printer | Every packet's order, the strip pauses and data-byte spacing as sent, other packets at full rate, the sheet strip by strip on PyBoy's printer, error, stop and no-printer readings, CPU Double sending every byte at double speed with 200 ms pauses kept, CPU speed restored, and the Init check pages: no Init before its data packet, the wait for two idle replies, 200 ms of quiet or one 00 byte 20 ms before it, replies of 14, 08, 10 and none shown as the status byte and Refused, and part failures and stop | A printer's timeouts, reset and replies, which PyBoy's printer does not model, whether a printer refuses data after a print with no Init, after a quiet reset or after a 00 byte, and whether it takes the double-speed clock |
+| Report | Its answers on made-up cartridges: a damaged ROM bank, ROM past the end that repeats, differs, or differs only outside the sample, 8 to 128 KiB of save memory, separate banks that hold the same bytes, blank, nearly blank, nearly equal and unsteady banks, and clocks that stand still, run, or aren't there. A log of every write that reaches the cartridge shows none above `$5FFF`, no motor bit, and save memory unchanged; the same log catches the SRAM test. SameBoy reads the same amounts | What a real cartridge answers past its ROM and its save memory, and how a flash cartridge treats the save when it loads the ROM |
+| Big ROM | Every bank of both large ROMs; each address line stuck low and high; chips that hold 16 to 256 banks; swapped, blank and damaged banks; a bad byte that Numbers misses and All data finds; stop and the way out | Whether a real cartridge loads and banks a file this large |
+| Printer | Every packet's order, the strip pauses and data-byte spacing as sent, other packets at full rate, the sheet strip by strip on PyBoy's printer, error, stop and no-printer readings, CPU Double sending every byte at double speed with 200 ms pauses kept, CPU speed restored, no result or version left from the last run while bytes go out, and the Init check pages: no Init before its data packet, the wait for two idle replies, 200 ms of quiet or one 00 byte 20 ms before it, replies of 14, 08, 10 and none shown as the status byte and Refused, and part failures and stop | A printer's timeouts, reset and replies, which PyBoy's printer does not model, whether a printer refuses data after a print with no Init, after a quiet reset or after a 00 byte, and whether it takes the double-speed clock |
+
+`worn_buttons` runs every card with each of the eight buttons dead and then
+stuck. Each test must open, run and give the menu back. On the Buttons page it
+requires the counts to match the presses made, and that testing diagonals, holds
+and taps never leaves the page. `erase_questions` fills every byte of every save
+bank, moves each question that erases, sets or restores the clock to Yes, and
+compares all of it afterward, as a CGB and as a DMG. It presses every pair of
+buttons in the same frame, and the four that leave a test in every order, close
+together and far apart, with one or two missing, and follows them with a
+one-frame press of A or Start. It sends presses of one to five frames alone and
+in rows, and holds a stuck or chattering button over each question. Only A or
+Start alone, down for six frames and let go, may answer, and it still must with
+any one button dead or stuck. The Report's question takes a tap and never
+writes. `way_out` leaves every card with the D-pad alone from each page and row,
+at rest and running, with taps of two frames (four in Link), and requires the
+settings to be as they were. It puts each other button into the sequence at each
+place, and a result between two presses; neither may leave. `what_screens_say`
+reads the text a person decides by: the warnings before a save is erased or
+changed, what SRAM and Burn In claim after each ending, the Clock's recovery
+prompt, the settings that must survive leaving Link and Rumble, the version on
+the menu and on each result, and what each release and an original Game Boy are
+offered. It also requires SRAM's mode and its warning to change in the same
+frame. All four run on all five releases.
 
 `smoke`, `variants` and `graphical_ui` cover entry routes and safe initial
 states. Their broad checks supplement the diagnostic-specific suites.
+`boot_frames` requires the header to appear whole on its first frame after power-on.
+`view_changes` requires every frame between two screens of Platform, Link,
+Rumble, SRAM, Display and Flicker to show the old screen, a blank body or the
+finished new one.
+`live_digits` watches Report, Clock and Burn In in every release and requires
+that no letter shows half old and half new as a reading changes.
 `modal_regression`, `sameboy` and `rumble_return` cover dialog restoration,
 consumed input and shared-memory cleanup. `modal_regression` also presses
 Start a frame ahead of the rest of the chord in Link setup; the dialog must
@@ -88,10 +119,21 @@ source, including the entries of string tables indexed in the call, such as
 the button names. `display_timing`, `buttons_chord`, `buttons_poll`, `burn_cadence` and
 `burn_rumble` cover flicker phase lengths, the Buttons return chord, hints and
 clear confirmation, how often the Buttons loop reads the pad, and Burn In timing.
-`sram_burn` covers browser Up/Down order through the thirteen cards, SRAM cycle passes, a stopped write,
+`sram_burn` covers browser Up/Down order through every card, SRAM cycle passes, a stopped write,
 and Burn In's SRAM watch passing and then catching a flipped bit.
 The cartridge verifies SRAM with the generator it writes with, so
 `sram_patterns` also compares every written byte with each pattern's definition.
+`report` writes the header's save size, the checksums and the save memory of a
+copy of the ROM to make each cartridge it needs, and runs its write log on the
+pure-Python PyBoy in `tests/two_consoles.py`, where every write can be seen.
+`report_clocks` stands in for clocks PyBoy doesn't have. `sram128` writes all
+sixteen banks of the 128 KiB release, compares every byte with the pattern's
+definition, carries the save file through a power cycle, and changes one byte
+at the edges of the first, middle and last banks. It also requires the check to
+fail on 8, 32 and 64 KiB, and to pass there with Banks set to match.
+`mbc3_2m` and `mbc5_8m` reorder a large ROM's file into what a broken cartridge
+would answer, and take the expected bank and line from the bank number. Their
+`_all_data` suites read every byte.
 `readings` covers results the instruments must not claim: a clock that never
 answers, a Burn In that stopped before reading the whole ROM, a damaged SRAM
 record and an SRAM check stopped in its pause. It also checks the Cart LED
@@ -157,12 +199,12 @@ lowest changed byte to stay above the static RAM limit in
 `tools/check_build.py`. It writes the measured depths to
 `build/stack-depth.json`.
 
-`screen_tour` walks every screen of both builds in SameBoy, in color and
+`screen_tour` walks every screen of a build in SameBoy, as one suite a release, in color and
 monochrome, and judges each frame as shown. It rejects a font slot showing
 anything but its glyph, a cell that blinks off and back within four frames, a
 change that takes more than three frames to land, a blank body longer than
 18 frames, and a header that differs from the browser's on any frame outside
-the Display and Flicker full views or more than six frames after the B press
+the Display and Flicker full views or more than seven frames after the B press
 that leaves one, and any frame where the cover window is up over a wrong
 header. Punctuation slots may hold label pieces only while the browser is shown, and the blink check skips only the Audio waveform's cells while a tone
 plays and Slowdown's Run digit while it runs, which reads 1 and 0 on
@@ -171,7 +213,7 @@ tour. `--frames` keeps every other frame for review.
 
 `raster_transitions` compares the displayed header on every frame during
 navigation, diagnostic entry, settings-page changes and return, in CGB/DMG
-and both mapper variants. It retains inputs, ROM identities and review frames.
+and every release. It retains inputs, ROM identities and review frames.
 `display_font` checks resident glyph bytes on every sampled preparation frame
 and the restored header map after each full-screen pattern.
 These checks detect a temporarily erased heading and display patterns replacing
@@ -210,7 +252,10 @@ out in the suite. A console that is alone must show none, both consoles must
 pass through the same steps, and a stop must leave rings. SameBoy's linked
 core gives each side a perfect cable, so faults are left to the other suites.
 
-`link_use` covers one end waiting, wrong settings and leaving. It requires the
+`link_use` covers one end waiting, wrong settings and leaving. It also compares
+the live, held, stopped and failed screens of two linked consoles, before and
+after ten minutes: each must look different, and holding one must not disturb
+the other. It requires the
 wait before the first packet to stay out of the run clock, the longest reply
 and the late count, the return chord to open the dialog over a running and a
 stopped test, and the host to read Stalled, not Pass, when packets flow without

@@ -1,6 +1,6 @@
 name: Build and release
 
-# Every push and pull request builds both ROMs and uploads them as an artifact.
+# Every push and pull request builds the ROMs and uploads them as an artifact.
 # A release runs from the Actions page with a new vX.Y.Z on the default branch:
 # the workflow builds it, tags that commit and publishes the release. Pushing a
 # tag, or naming an existing one, rebuilds it and replaces its release files.
@@ -58,6 +58,7 @@ jobs:
             else
               [[ "$REF" == "refs/heads/$DEFAULT_BRANCH" ]] || { echo "Create new releases from $DEFAULT_BRANCH"; exit 1; }
               NEW=true
+              [[ "$TAG" == "v$(cat VERSION)" ]] || { echo "The menu shows v$(cat VERSION); set VERSION to match $TAG"; exit 1; }
             fi
           fi
           { echo "tag=$TAG"; echo "new=$NEW"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
@@ -80,7 +81,7 @@ jobs:
           tar -xzf /tmp/gbdk.tar.gz -C /tmp
           python -m pip install Pillow==12.3.0 pyboy==2.8.1 numpy==2.5.3
 
-      - name: Build and check both cartridges
+      - name: Build and check every release
         run: make releases GBDK_HOME=/tmp/gbdk/ PYTHON=python
 
       - name: Check routing, mapper variants, display fonts and screen text
@@ -99,7 +100,10 @@ jobs:
         run: |
           mkdir -p dist
           cp 'Bacon Bit Bench (MBC5).gbc' "dist/Bacon.Bit.Bench.MBC5.$NAME.gbc"
+          cp 'Bacon Bit Bench (MBC5 128K SRAM).gbc' "dist/Bacon.Bit.Bench.MBC5.128K.SRAM.$NAME.gbc"
           cp 'Bacon Bit Bench (MBC3).gbc' "dist/Bacon.Bit.Bench.MBC3.$NAME.gbc"
+          cp 'Bacon Bit Bench (MBC5 8 MiB ROM).gbc' "dist/Bacon.Bit.Bench.MBC5.8.MiB.ROM.$NAME.gbc"
+          cp 'Bacon Bit Bench (MBC3 2 MiB ROM).gbc' "dist/Bacon.Bit.Bench.MBC3.2.MiB.ROM.$NAME.gbc"
           cd dist
           sha256sum -- *.gbc > SHA256SUMS
           sha256sum --check SHA256SUMS

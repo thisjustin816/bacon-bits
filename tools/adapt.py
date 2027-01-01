@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import sys,re
+from generated import write_generated
 from wording import c_display_strings,display_case
 def patch(text,old,new,count=-1):
  # A vendor update that moves a patched line must stop the build, not drop the hook.
@@ -10,6 +11,8 @@ def patch(text,old,new,count=-1):
 ROOT=Path(__file__).resolve().parents[1]
 BUILD=ROOT/os.environ.get('BB_BUILD_DIR','build');out=BUILD/'adapted';out.mkdir(parents=True,exist_ok=True)
 if not (BUILD/'manifest.h').exists():(BUILD/'manifest.h').write_text('#define BURN_CRCS {0,0,0,0,0,0,0,0}\n')
+# The menu shows this, so a photo names the version it came from.
+write_generated(BUILD/'version.h','#define BB_VERSION "'+(ROOT/'VERSION').read_text().strip()+'"\n')
 p=(ROOT/'vendor/platform-detect/main.c').read_text()
 p='#pragma bank 1\n#include "bb.h"\n#include <gbdk/font.h>\n'+p
 p=patch(p,'void main(void) {','void platform_run(void) BANKED {')
@@ -60,7 +63,7 @@ p=patch(p,'void main(void) {','void link_run(void) BANKED {')
 p=patch(p,'void serial_isr(void) {','void serial_isr(void) NONBANKED {')
 p=patch(p,'RGB(31,31,27), RGB(21,24,19), RGB(10,14,10), RGB(1,3,2)', 'RGB(31,30,27), RGB(31,24,6), RGB(23,9,7), RGB(8,5,4)')
 p=patch(p,'    font_init(); handle', '    link_exit = 0; running = 0;\n    font_init(); handle')
-p=patch(p,'        if (pressed & J_UP)', '        if ((keys & (J_A|J_B|J_START|J_SELECT)) == (J_A|J_B|J_START|J_SELECT)) {\n            if (bb_exit()) { link_exit = 1; return; }\n            previous = 0; continue;\n        }\n        if (pressed & J_UP)')
+p=patch(p,'        if (pressed & J_UP)', '        if (bb_leave()) {\n            if (bb_exit()) { link_exit = 1; return; }\n            previous = 0; dirty = 1; continue;\n        }\n        if (pressed & J_UP)')
 p=patch(p,'font_base = ((pmfont_handle)handle)->first_tile;', 'font_base=128;LCDC_REG|=0x10u;set_bkg_data(128,64,bb_font);')
 p=patch(p,'    menu(); shown_running', '    menu(); if (link_exit) goto cleanup; shown_running')
 p=patch(p,'        keys = joypad(); pressed = keys & ~previous; previous = keys;','        if (!running && bb_exit()) goto cleanup;\n        keys = joypad(); pressed = keys & ~previous; previous = keys;')
@@ -80,10 +83,12 @@ p=patch(p,'"SHARED BALL"','"SHARED STATE"')
 a=p.index('        if (page == 3 && profile && !frozen) {');b=p.index('        if (!running && bb_exit())',a)
 p=p[:a]+p[b:]
 # The return chord stops a running test; the loop's next pass opens the dialog.
-p=patch(p,'pressed = keys & ~previous; previous = keys;\n        if (pressed & (J_LEFT','pressed = keys & ~previous; previous = keys;\n        if (running && (keys & 0xf0u) == 0xf0u) {\n            running = 0; SC_REG = 0; frozen = shown_running = 0; draw(); continue;\n        }\n        link_marks();\n        if (pressed & (J_LEFT')
+p=patch(p,'pressed = keys & ~previous; previous = keys;\n        if (pressed & (J_LEFT','pressed = keys & ~previous; previous = keys;\n        if (running && bb_leave()) {\n            running = 0; SC_REG = 0; frozen = shown_running = 0; draw(); continue;\n        }\n        link_marks();\n        if (pressed & (J_LEFT')
 pos=p.rfind('\n}')
 p=p[:pos]+'''\ncleanup:
-    running = 0; SC_REG = 0; double_cpu = 0; set_cpu_speed();
+    running = 0; SC_REG = 0;
+    /* The menu runs at normal speed; the setting stays for the next run. */
+    keys = double_cpu; double_cpu = 0; set_cpu_speed(); double_cpu = keys;
     set_interrupts(VBL_IFLAG); remove_SIO(serial_isr);
     HIDE_SPRITES;
 '''+p[pos:]
@@ -103,14 +108,26 @@ void draw_menu_row(uint8_t r) {
  else if(cursor>=ROW_CPU && r>=ROW_CPU)ui_field(r-ROW_CPU,r==ROW_MASK?"MASKED":menu_label[r],!host && (r==ROW_BURST || r==ROW_IDLE)?"BY HOST":menu_value(r),cursor==r);
 }
 '''+p[b:]
-p=patch(p,'    clear_screen();\n    row(0, "LINK SUSTAIN v1.2");\n    draw_box(2, 11);','    link_cpu_page=0;ui_screen("LINK SETUP","1/2");')
+p=patch(p,'    clear_screen();\n    row(0, "LINK SUSTAIN v1.2");\n    draw_box(2, 11);','    link_setup();')
+# Reading the pad uncovers the screen, so the rows are drawn first. A held Start counts as already seen.
+p=patch(p,'    while (joypad() & J_START) vsync();\n','    previous=J_START|J_A;\n')
 # Rows rewrite in place; only a change between the two settings pages redraws the screen.
-p=patch(p,'            for (r = 0;', '            if ((cursor>=ROW_CPU)!=link_cpu_page) {link_cpu_page=cursor>=ROW_CPU;ui_screen("LINK SETUP",link_cpu_page?"2/2":"1/2");}\n            for (r = 0;')
+p=patch(p,'            for (r = 0;', '            if ((cursor>=ROW_CPU)!=link_cpu_page) {link_setup();}\n            for (r = 0;')
 a=p.index('            switch (cursor) {',p.index('void menu(void)'));b=p.index('        }\n        phase',a)
 p=p[:a]+'            ui_status(cursor==ROW_TEST?profiles[profile]:"STOPPED");\n'+p[b:]
 p=patch(p,'if (phase != blink) { blink = phase; row(16, phase ? "    PRESS START" : ""); }','if (phase != blink) blink=phase;')
+# A starts and Select turns the page, as on every other settings page.
+p=patch(p,'        if (pressed & J_START) break;','        if (pressed & J_SELECT) { cursor = cursor < ROW_CPU ? ROW_CPU : 0u; dirty = 1; }\n        if (pressed & (J_START | J_A)) break;')
+# The cable runs at one speed on an original Game Boy.
+p=patch(p,'case ROW_LINK: fast ^= 1u; break;','case ROW_LINK: if (_cpu == CGB_TYPE) fast ^= 1u; break;')
+# The first B holds the picture and leaves the link running, so both consoles can be photographed
+# before the second one ends it. With no packet yet there is nothing to hold.
+p=patch(p,'        if (pressed & J_B) { running = 0; SC_REG = 0; frozen = 0; }','''        if (running && (pressed & J_B)) {
+            if (good && !frozen) { frozen = 1; draw(); }
+            else { running = 0; SC_REG = 0; frozen = 0; }
+        }''')
 p=patch(p,'    clear_screen(); start_test();','    link_begin(); start_test();')
-p=patch(p,'    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n','    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n#ifndef BB_AUTORUN\n    {uint8_t preset=ui_presets("Link presets",link_preset_names,link_preset_notes,link_seen);if(preset==255)goto cleanup;link_seen=1;link_preset(preset);}\n#endif\n')
+p=patch(p,'    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n','    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n#ifndef BB_AUTORUN\n    {uint8_t preset=ui_presets("Link presets",link_preset_names,link_preset_notes,link_seen);if(preset==255)goto cleanup;link_seen=1;link_preset(preset);}\n#endif\n    bb_ask=1; bb_keep=link_keeps;\n')
 a=p.index('    font_init(); handle',p.index('void link_run'));b=p.index('    SHOW_BKG;',a)
 p=p[:a]+'''    link_exit=0;running=0;link_view=255;ui_init();
     vsync();set_sprite_palette(0,1,colors);
@@ -135,35 +152,40 @@ source=patch(source,'for byte in font.all_tiles():','for byte in combined_font:'
 source=patch(source,'a.org(0x150)','a.org(0x4000)')
 source=patch(source,'a.b(0x31, 0xFE, 0xFF)','a.nop().nop().nop()')
 noi=BUILD/'bacon-bits.noi'
-gate=0
-if noi.exists():
- m=re.search(r'DEF _rumble_gate (0x[0-9A-Fa-f]+)',noi.read_text());gate=int(m[1],16) if m else 0
+def link(name):
+ # The first of the two passes has no symbols yet; it only settles the sizes.
+ m=re.search('DEF '+name+' (0x[0-9A-Fa-f]+)',noi.read_text()) if noi.exists() else None
+ return int(m[1],16) if m else 0xc000
+gate=link('_rumble_gate');poll=link('_rumble_poll')
+# Buttons that count as stuck are left out here as they are everywhere else.
+source=patch(source,"a.ld('a', 'c').ld_abs_a(keys)",f"a.ld_a_abs({link('_bb_stuck')}).swap('a').cpl().and_('c').ld('c','a').ld_abs_a(keys)",1)
+# The settings a person chose are put back over the program's defaults.
+source=patch(source,"a.xor('a').ld_abs_a(RUMBLE)\n",f"a.xor('a').ld_abs_a(RUMBLE)\na.call({link('_rumble_recall')})\n",1)
 # Keep idle settings so partial return-chord presses can be undone.
 source=patch(source,"a.ld('a', 0x91).ldh(rLCDC)", '''a.ld16('hl',0xC000).ld16('de',0xC030).ld('b',0x24)
 a.lab('.initial_save').b(0x2A,0x12).inc16('de').dec('b').jr('.initial_save','nz')
 a.ld('a', 0x91).ldh(rLCDC)''',1)
-source=patch(source,"a.call('readkeys')\na.xor('a').ld_abs_a(sticky)",f'''a.call('readkeys')
+source=patch(source,"a.call('readkeys')\na.xor('a').ld_abs_a(sticky)",f'''a.call({poll}).or_('a').jr('.leave','nz')
+a.call('readkeys')
 a.ld_a_abs(pressed).and_(0x0F).jr('.confirmed_keys','z')
 a.ld_a_abs(pressed).ld_abs_a(0xC054)
 a.call('waitframe').call('readkeys')
 a.ld_a_abs(0xC054).ld('b','a').ld_a_abs(pressed).or_('b').ld_abs_a(pressed)
 a.lab('.confirmed_keys')
-a.ld_a_abs(keys).or_('a').jr('.has_keys','nz')
+a.ld_a_abs(keys).and_(0x0F).jr('.has_keys','nz')
 a.ld16('hl',0xC000).ld16('de',0xC030).ld('b',0x24)
 a.lab('.idle_save').b(0x2A,0x12).inc16('de').dec('b').jr('.idle_save','nz')
 a.lab('.has_keys')
-a.ld_a_abs(keys).cp(0x0F).jr('.nochord', 'nz')
+a.ld_a_abs(keys).and_(0x0F).cp(0x0F).jr('.nochord', 'nz')
 a.ld16('hl',0xC030).ld16('de',0xC000).ld('b',0x24)
 a.lab('.restore_idle').b(0x2A,0x12).inc16('de').dec('b').jr('.restore_idle','nz')
-a.call({gate})
+a.lab('.leave').call({gate})
 a.or_('a').ret('nz')
 a.xor('a').ld_abs_a(keys).ld_abs_a(prev).ld_abs_a(pressed)
 a.call('draw_all')
 a.lab('.nochord')
 a.xor('a').ld_abs_a(sticky)''',1)
-draw_gate=0
-if noi.exists():
- m=re.search(r'DEF _rumble_draw_gate (0x[0-9A-Fa-f]+)',noi.read_text());draw_gate=int(m[1],16) if m else 0
+draw_gate=link('_rumble_draw_gate')
 # The C renderer runs only at existing draw boundaries, outside timed motor segments.
 a=source.index("a.ld('a', 0).ldh(rLCDC)");b=source.index("a.ld('a', 0xFF).ldh(rTMA)",a)
 source=source[:a]+source[b:]

@@ -1,6 +1,7 @@
 """Check four reported D-pad corners, hold duration, and opposing inputs."""
 from pathlib import Path
 import tempfile,re,shutil
+from cart import place
 from pyboy import PyBoy
 ROOT=Path(__file__).resolve().parents[1]
 syms={n:int(v,16) for n,v in re.findall(r'^DEF (\S+) (0x[\da-fA-F]+)$',(ROOT/'build/bacon-bits.noi').read_text(),re.M)}
@@ -11,7 +12,7 @@ for cgb in [True,False]:
   def press(k):p.button_press(k);p.tick(8,True);p.button_release(k);p.tick(24,True)
   try:
    p.tick(240,True)
-   for _ in range(4):press('right')
+   for _ in range(place('mbc5','Buttons')):press('right')
    press('a');p.tick(60,True)
    for _ in range(3):press('down')
    press('a');p.tick(60,True);assert get('button_page')==3

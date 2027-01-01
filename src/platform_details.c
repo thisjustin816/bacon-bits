@@ -1,5 +1,6 @@
 #pragma bank 5
 #include "platform_details.h"
+#include <string.h>
 uint8_t pd_obs[13][4],pd_before,pd_oam[4],pd_cgb;
 uint16_t pd_mask;
 char pd_name[12];
@@ -19,7 +20,7 @@ static void hex(char *s,uint8_t n){static const char h[]="0123456789ABCDEF";s[0]
 static void values(uint8_t y,const uint8_t *data,uint8_t count){char s[3];uint8_t i;for(i=0;i<count;i++){hex(s,data[i]);ui_text(2+3*i,y,s);}}
 static void draw(uint8_t pick,uint8_t failed,uint8_t signature){char s[3],page[6],*end;
  page[0]=0;if(!signature && pd_cgb){end=ui_decimal(page,pick+1u);end[0]='/';end[1]='1';end[2]='3';end[3]=0;}
- ui_screen(signature?"Name evidence":"Probe",page);
+ ui_screen(signature?"Name evidence":"Probe",page);ui_version(pd_cgb?UI_SPARE:UI_DETAIL);
  if(!pd_cgb){ui_text(2,7,"CGB probes only");ui_text(2,10,"No CGB readings");ui_status("No CGB probes");return;}
  if(signature){ui_text(2,7,display_name());
   if(pd_name[0]=='B'){ui_text(2,9,"72/73 all FF");ui_text(2,11,"PCM both FF");values(12,pd_obs[0],4);values(13,pd_obs[4],2);}
@@ -31,7 +32,7 @@ static void draw(uint8_t pick,uint8_t failed,uint8_t signature){char s[3],page[6
   else if(pd_name[0]=='G'){ui_text(2,9,"VBK read 00");values(11,pd_obs[6],1);}
   else if(pd_name[0]=='M'){ui_text(2,9,"RP read 02");ui_text(2,11,"No other tells");values(13,pd_obs[5],1);}
   else {ui_text(2,9,"No known match");ui_text(2,11,pd_mask?"Tells found":"No tells found");}
-  ui_text(1,UI_DETAIL,"Signature match");ui_status((pd_name[0]=='N' || pd_name[0]=='U')?"No signature":"Known signature");
+  if(pd_name[0]=='N' || pd_name[0]=='U')ui_status("No signature");else{ui_text(1,UI_DETAIL,"Signature match");ui_status("Known signature");}
  }else{ui_text(2,7,titles[pick]);ui_text(2,9,"Expect");ui_text(2,10,expected[pick]);ui_text(2,12,"Read");values(13,pd_obs[pick],counts[pick]);
  ui_text(14,7,(pd_mask&(1u<<pick))?"Fail":"Pass");ui_text(1,UI_DETAIL,reasons[pick]);ui_status(failed?"Failed checks":"All checks");}
 
@@ -40,7 +41,7 @@ void pd_show(void) BANKED {uint8_t key,old=0,pick=0,failed=!!pd_mask,signature=0
  if(failed)while(!(pd_mask&(1u<<pick)))++pick;draw(pick,failed,signature);shown=pick|(failed<<4)|(signature<<5);ui_release();
  for(;;){vsync();key=joypad();n=key&~old;old=key;if(n&J_B)break;
  if((n&J_SELECT) && pd_cgb)signature^=1;
- if(n&J_A){failed=(!failed && pd_mask);if(failed && !(pd_mask&(1u<<pick)))while(!(pd_mask&(1u<<pick)))pick=(pick+1)%13;}
+ if(n&(J_A|J_START)){failed=(!failed && pd_mask);if(failed && !(pd_mask&(1u<<pick)))while(!(pd_mask&(1u<<pick)))pick=(pick+1)%13;}
  if(n&(J_LEFT|J_RIGHT)){do{pick=(pick+((n&J_LEFT)?12:1))%13;}while(failed && !(pd_mask&(1u<<pick)));signature=0;}
  /* Redraw only when the view changed; an identical redraw blinks the screen.
     Without CGB readings every view is the same. */
@@ -61,19 +62,24 @@ static void summary(void) {
     sprite drawn with the cell tiles and the body palette. */
  if(_cpu==CGB_TYPE)set_sprite_palette(0,1,cell_palette);else OBP0_REG=0xe4;
  set_sprite_tile(0,pd_cgb?((pd_mask&(1u<<12))?UI_FAIL:UI_PASS):UI_EMPTY);set_sprite_prop(0,0);
- move_sprite(0,84,72);SHOW_SPRITES;
+ move_sprite(0,84,72);
  ui_text(1,10,pd_hardware);
  ui_status(pd_cgb?display_name():"No CGB probes");
- if(pd_cgb){ui_number(failed<10?14:13,10,failed);ui_text(15,10,"/13");ui_text(1,UI_DETAIL,pd_likely?"Emu likely":"Emu no tells");}
+ if(pd_cgb && strlen(display_name())<10u)ui_corner(bb_version);else ui_version(pd_cgb?UI_SPARE:UI_DETAIL);
+ /* The count is of emulator signs, so 0 is the good answer. */
+ if(pd_cgb){char s[20],*end=s;if(pd_likely){strcpy(s,"Emu likely");end+=10;if(failed)*end++=' ';}
+  if(!pd_likely || failed){end=ui_decimal(end,failed);strcpy(end,pd_likely?" found":" emu tells found");}ui_line(UI_DETAIL,s);}
+ /* The port arrives with the diagram it belongs to. */
+ vsync();ui_reveal();SHOW_SPRITES;
 }
 void pd_summary(void) BANKED {
  uint8_t key,old=0,n,candidate=0;
  summary();ui_release();
- for(;;){vsync();if(bb_exit()){move_sprite(0,0,0);return;}key=bb_keys;
+ for(;;){vsync();if(bb_exit())return;key=bb_keys;
   if(!key){old=candidate=0;continue;}
   if(key!=candidate){candidate=key;continue;}
   n=key&~old;old=key;
-  if(key==J_B && n){move_sprite(0,0,0);return;}
-  if(n && (key==J_A || key==J_SELECT)){pd_show();summary();old=0;}
+  if(key==J_B && n)return;
+  if(n && (key==J_A || key==J_SELECT || key==J_START)){pd_show();summary();old=0;}
  }
 }

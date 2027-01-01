@@ -4,7 +4,8 @@ resets, so these runs check what the cartridge sends, not how a printer answers 
 from pathlib import Path
 import itertools,re,shutil,tempfile
 from pyboy import PyBoy
-from cart import Cart,ROMS,ROOT,symbols
+from cart import ORDER,ROMS,ROOT,Cart,place,symbols,variant_of
+VERSION=(ROOT/'VERSION').read_text().strip()
 
 LINE=0.10899;FRAME=154*LINE # Milliseconds at normal speed, which the instrument runs at.
 
@@ -17,12 +18,12 @@ def local_symbols(rom):
 
 class PrinterCart(Cart):
  def __init__(self,rom,cgb,printer=True):
-  self.rom=Path(rom);self.syms=symbols(rom);self.folder=tempfile.TemporaryDirectory()
+  self.rom=Path(rom);self.order=ORDER[variant_of(rom)];self.syms=symbols(rom);self.folder=tempfile.TemporaryDirectory()
   self.paper=Path(self.folder.name)/'paper';self.paper.mkdir()
   path=Path(self.folder.name)/'cart.gbc';shutil.copy(self.rom,path)
   extra=dict(printer=True,printer_output=str(self.paper)) if printer else {}
   self.p=PyBoy(str(path),window='null',sound_emulated=False,cgb=cgb,**extra);self.p.set_emulation_speed(0)
-  self.bytes=[];self.junk=[];self.faults={};self.calls=0;self.gap_fault=None
+  self.bytes=[];self.junk=[];self.faults={};self.calls=0;self.gap_fault=None;self.stale=0
   bank,local=local_symbols(rom)
   self.p.hook_register(bank,local['_xfer'],self.sent,None)
   self.p.hook_register(bank,local['_failed'],self.inject,None)
@@ -30,6 +31,8 @@ class PrinterCart(Cart):
   self.p.tick(240,True)
  def sent(self,_):
   self.bytes.append((self.p.frame_count*FRAME+self.p.memory[0xFF44]*LINE,self.p.register_file.A,self.p.memory[0xFF4D]>>7))
+  # The last result's version and verdict are gone before the first byte of the next run.
+  if VERSION in self.row(16)+self.row(17) or self.row(17).strip():self.stale+=1
  def inject(self,_):
   '''Replaces the reply that the n-th failed() call of the job reads: {n: (alive, status)}.
   A key of None applies to every call.'''
@@ -40,7 +43,7 @@ class PrinterCart(Cart):
   if self.gap_fault:self.p.memory[self.syms['_prn_alive']],self.p.memory[self.syms['_prn_status']]=self.gap_fault
  def kept(self):
   '''The detail line's kept count on page 1, or '' before a job counted one.'''
-  r=self.row(17);return r.split('Kept')[1].strip() if 'Kept' in r else ''
+  r=self.row(17);return r.split('Kept')[1].removesuffix(f'{VERSION} ').strip() if 'Kept' in r else ''
  def status(self):
   '''The bottom border's reading, without the reply in its corner.'''
   return re.sub(r'[ #]*([0-9A-F]{2} [0-9A-F]{2})? #$','',self.row(15)).strip('# ')
@@ -48,13 +51,14 @@ class PrinterCart(Cart):
   '''The alive and status bytes in the bottom border's corner, or None.'''
   m=re.search(r'([0-9A-F]{2} [0-9A-F]{2}) #$',self.row(15));return m and m.group(1)
  def print_job(self,faults={}):
-  self.bytes=[];self.faults=faults;self.calls=0;self.press('a')
+  self.bytes=[];self.stale=0;self.faults=faults;self.calls=0;self.press('a')
   # A frame can catch the status half rewritten, as Prining between Sending and Printing, so
   # only an outcome ends the wait.
   for _ in range(2400):
    if self.status().startswith(('Printed','Error','No printer','No reply','Still busy','Stopped')):break
    self.tick()
   self.tick(10)
+  assert self.bytes and not self.stale,('Bytes sent with the last result on the screen',self.stale,len(self.bytes),self.text())
  def check_job(self,faults={},gap=None):
   '''Runs the Init check on page 2; faults and gap replace replies as in print_job.'''
   self.gap_fault=gap;self.print_job(faults)
@@ -101,13 +105,28 @@ def check_strip(image,k):
 
 def max_gap(times):return max((b-a for a,b in zip(times,times[1:])),default=0)
 
+def second_runs(variant,cgb):
+ """Each page run twice, with a printer and without: the second run starts from a screen that
+ shows a result and its version, and print_job fails if either is there as a byte goes out."""
+ for printer in (True,False):
+  c=PrinterCart(ROMS[variant],cgb,printer)
+  try:
+   c.go('Printer');c.preset(1)
+   for page in range(4):
+    for run in (1,2):
+     c.print_job();assert VERSION in c.row(16 if page else 17),(variant,cgb,printer,page,run,c.text())
+    c.press('select')
+  finally:c.close()
+
+for variant in ROMS:
+ for cgb in (True,False):second_runs(variant,cgb)
 for variant in ['mbc5','mbc3']:
  for cgb in (True,False):
   where=(variant,'CGB' if cgb else 'DMG')
   c=PrinterCart(ROMS[variant],cgb)
   try:
    key1=c.p.memory[0xFF4D]>>7
-   c.go(11);c.preset(1);assert 'Printer' in c.text() and c.status()=='Ready',(where,c.text())
+   c.go('Printer');c.preset(1);assert 'Printer' in c.text() and c.status()=='Ready',(where,c.text())
    assert 'CPU      Normal' in c.row(12) and c.kept()=='',(where,c.row(12),c.row(17))
    # Steady: four strips back to back, each byte about one byte period after the last.
    c.print_job();assert c.status()=='Printed',(where,c.text())
@@ -199,14 +218,14 @@ for variant in ['mbc5','mbc3']:
    else:assert 'CPU      Normal' in c.row(12),(where,'A DMG offered double speed',c.row(12))
    c.press('b');c.tick(60)
    assert c.p.memory[0xFF4D]>>7==key1,(where,'CPU speed not restored')
-   assert c.get('selected_test')==11 and 'of 4' in c.row(17),(where,'Did not return to the browser')
+   assert c.get('selected_test')==c.order.index('Printer') and 'of 4' in c.row(17),(where,'Did not return to the browser')
   finally:c.close()
   # Page 2, the Init check. PyBoy's printer takes data after a print, so the refusal is a reply
   # put in at gap(); only a physical printer shows it.
   c=PrinterCart(ROMS[variant],cgb)
   try:
    key1=c.p.memory[0xFF4D]>>7;busy=(0x81,0x02);idle=(0x81,0x00)
-   c.go(11);c.preset(1);assert '1/4' in c.row(4),(where,c.row(4))
+   c.go('Printer');c.preset(1);assert '1/4' in c.row(4),(where,c.row(4))
    c.press('select');assert '2/4' in c.row(4) and c.status()=='Ready',(where,c.text())
    assert c.fields()==['Part 1   -','No Init  -','Refused  -','Init     -','A: run the check'],(where,c.fields())
    # A clean run: Part 1, then one data packet with no Init, then Init and part 2.
@@ -281,12 +300,12 @@ for variant in ['mbc5','mbc3']:
    c.press('select');assert '1/4' in c.row(4) and c.status()=='Ready',(where,c.text())
    c.press('select');c.press('b');c.tick(60)
    assert c.p.memory[0xFF4D]>>7==key1,(where,'CPU speed not restored after page 2')
-   assert c.get('selected_test')==11 and 'of 4' in c.row(17),(where,'Did not return to the browser from page 2')
+   assert c.get('selected_test')==c.order.index('Printer') and 'of 4' in c.row(17),(where,'Did not return to the browser from page 2')
   finally:c.close()
   # No printer: the first reply is not 81, and nothing else is shown.
   c=PrinterCart(ROMS[variant],cgb,printer=False)
   try:
-   c.go(11);c.preset(1);c.print_job()
+   c.go('Printer');c.preset(1);c.print_job()
    assert c.status()=='No printer' and c.kept()=='' and c.reply() is None,(where,c.text())
    c.press('select');c.check_job()
    assert c.status()=='No printer' and c.fields()[0]=='Part 1   Failed' and c.reply() is None,(where,c.text())

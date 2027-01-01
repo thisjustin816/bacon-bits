@@ -10,7 +10,7 @@ for cgb in (True,False):
  for page in range(4):
   c=Cart(args.rom,cgb=cgb)
   try:
-   c.go(4);c.preset(1)
+   c.go('Buttons');c.preset(1)
    for _ in range(page):c.press('select')
    assert c.get('button_page')==page,page
    at=c.syms['_sys_time'];times=[]

@@ -1,6 +1,7 @@
 """Burn In motor pulses last the set number of frames once per second at every load."""
 import argparse,re
 from pathlib import Path
+from cart import place
 from libretro import SameBoy
 ROOT=Path(__file__).resolve().parents[1]
 a=argparse.ArgumentParser();a.add_argument('--core',required=True,type=Path);a.add_argument('--rom',type=Path,default=ROOT/'build/bacon-bits.gbc');args=a.parse_args()
@@ -15,11 +16,11 @@ for load in LOADS:
   try:
    p.tick(600)
    for _ in range(12):
-    if get('selected_test')==7:break
+    if get('selected_test')==place('mbc5','Burn in'):break
     p.press('right')
    else:raise AssertionError(('Browser never reached Burn In',get('selected_test')))
    p.press('a');p.tick(30);p.press('down');p.press('down');p.press('a');p.tick(30)  # Output load
-   assert 'Rumble f' in row(8),row(8)
+   assert 'Motor fr' in row(8),row(8)
    p.press('down')
    for _ in range(frames-1):p.press('right')
    p.press('select');p.press('down')
