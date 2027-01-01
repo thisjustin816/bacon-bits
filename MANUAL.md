@@ -5,7 +5,9 @@ cartridge. Read [what loading a ROM does to a save](#before-you-load-a-rom)
 first.
 
 A or Start opens a browser card. The bottom line of the menu shows the version
-and the page. Photograph it along with any result. The fourth card
+and the page. A plus sign after it means a build made after that release. The
+results of SRAM, Burn In, Clock, Link, Printer, Infrared and Big ROM show it
+too. For any other test, photograph the menu along with the result. The fourth card
 shows which release is running: Rumble on MBC5, Clock on MBC3 or Audio on MBC5
 128K SRAM. The two large ROMs also have Big ROM on the last page. Settings use
 Up/Down to select a field, Left/Right to change it, and Select to change pages.
@@ -15,9 +17,10 @@ without starting it. Continue preserves custom settings, which last until the
 console is switched off. Outside Link, holding Left or Right on a number keeps
 changing it, slowly and then quickly.
 
-A question starts on No. Up or Down moves to Yes. A and Start then answer only
-after both have been released and one of them is pressed again, so a stuck
-button can't confirm anything.
+A question starts on No. Up or Down moves to Yes. To answer Yes, let every
+button go, then press A or Start alone and let it go. Pressing any other button
+before that, as in the four that leave a test, puts the cursor back on No. A
+stuck button can't confirm anything.
 
 Each test page is a box. Its title and page count sit in the top border, and
 what the test is doing, such as Stopped or Running, sits in the bottom border.
@@ -31,15 +34,32 @@ for at least 60 frames so each of its buttons can be tested separately.
 ### With a broken button
 
 Every test can also be left with the D-pad alone: press Up, Up, Down, Down,
-Left, Right, Left, Right, with less than two seconds between presses. It opens
-the return dialog where the test has one, and otherwise returns to the browser.
-The presses still do what they normally do on that screen, so a setting or the
-view can change on the way. The Buttons page counts them like any other press.
+Left, Right, Left, Right, with less than two seconds between presses. In
+Buttons, Link and Rumble it opens the return dialog, and everywhere else it
+returns to the browser. In the dialog, Up or Down chooses, and Right answers
+once the D-pad has been still for a third of a second.
+
+The presses still do what they normally do on the way, and Up ends a Slowdown
+run. Whatever settings they changed are put back at the end, and the Buttons
+page keeps its counts of them. Any other button in between starts the sequence over, and so
+does a test that finishes. A tap of two frames is long enough in every test but
+Link, which reads the buttons between packets and needs four, about a fifteenth
+of a second.
 
 A stuck button counts as released once it has been held for a second across a
 change of screen, until it comes up. Start does what A does on the menu, in
-lists and in questions, so either one is enough. Open Buttons to see which
-button is stuck or dead: its live page always shows what the console reads.
+lists, in questions and to begin or stop a test, so either one is enough. Two
+tests give Start work of its own:
+
+- Buttons: Start clears the counts. Without A, the units stay as the preset set
+  them.
+- Rumble: Start plays and stops the pattern. Without A, a preset can be picked
+  and played, but the pattern can't be edited.
+
+After a Slowdown run, Start returns to settings and A does nothing. Opening a
+card takes A or Start, so with both dead nothing opens. Open Buttons to see
+which button is stuck or dead: its live page always shows what the console
+reads.
 
 ## Platform
 
@@ -90,8 +110,8 @@ so Idle alone rarely does. The timing page's last view shows the wire's bit
 rate on the host.
 
 A or Start begins the test, and Select turns the settings page. While it runs,
-B holds the picture: the top border reads Link held and the page says Photo both
-first. The test keeps running underneath, so the other console sees nothing
+B holds the picture: the top border reads Link held, and the page says Photo both
+or Photo both first. The test keeps running underneath, so the other console sees nothing
 wrong. B again stops the test, and the border reads Link stopped; Start then
 returns to settings. The line under the box keeps the result in every state.
 Select also holds the picture, and resumes a held one. Left/Right changes
@@ -575,7 +595,7 @@ The presets are Under budget (Steady 75%), Over budget (Steady 125%), Pulse
 (4 updates at 125%, then 4 at 50%) and Ramp (25% to 150% over 60 updates).
 Each sets CPU to Normal. Manual, then Continue, keeps the settings.
 
-A starts. The border shows the pattern and the load. The VBlank marker moves
+A or Start starts. The border shows the pattern and the load. The VBlank marker moves
 one pixel at each VBlank and the Update marker one pixel at each update, so
 with lag the Update marker falls behind. Frames counts the VBlanks since the
 start and Lag fr those that found an update still working. The bottom border
@@ -650,7 +670,7 @@ memory, and a motor or a clock.
 | Past ROM | Similar | A sample of every bank number past the ROM's own matched the ROM, as on a cartridge that gives a game only the space it asks for |
 | | Bank 8 | Something else shows at that bank number. The check stops there |
 | | None | A large ROM fills every bank number its mapper has |
-| Save RAM | All 64K | Every bank this ROM asks for holds different bytes, so a game can use all of it |
+| Save RAM | All 64K | Every bank this ROM asks for holds different bytes, so the cartridge has at least that. Nothing was written, so this doesn't show that a game can save there |
 | | 32 KB+ | That much holds different bytes, so the cartridge has at least that. It may have more |
 | | Unknown | Every bank is blank. Blank save memory looks the same as none |
 | | Unsteady | A bank read differently the second time |
@@ -664,7 +684,7 @@ Past ROM is a sample: 32 bytes from each bank number, 64 bytes apart, all within
 2 KiB of the bank's 16. Something that differs only in the other bytes still
 reads Similar. Neither answer gives the size of the flash chip.
 
-Save RAM counts what was seen to differ, never a size. Reading alone can't tell
+Save RAM counts what was seen to differ. It is the least there can be, never a size, and says nothing about writing. Reading alone can't tell
 one bank that shows up twice from two banks that hold the same bytes, so banks
 that match count once and blank banks don't count. A full 32 KiB cartridge reads
 32 KB+ in a ROM that asks for 64 KiB, and so does a 64 KiB cartridge whose halves

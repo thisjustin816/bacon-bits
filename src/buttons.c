@@ -93,9 +93,10 @@ static void show(uint8_t held) {
  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,"Opposites",11);ui_count(12,UI_DETAIL,button_opposites,8);ui_status(button_diagonal_view==0?"Entry counts":button_diagonal_view==1?"Longest fr":"Longest ms");}
 
 }
+static const bb_keep_t keeps[]={KEEP(button_pick),KEEP(button_threshold),{0,0}};
 void buttons_run(void) BANKED {
  uint8_t key,previous=0,pressed,tap,solo=0,use,used=0,i,n,preset;uint16_t chord=0;uint16_t old,now,delta;
- preset=ui_presets("Button presets",presets,notes,initialized);if(preset==255)return;bb_ask=1;
+ preset=ui_presets("Button presets",presets,notes,initialized);if(preset==255)return;bb_ask=1;bb_keep=keeps;
  if(!initialized){clear_counts();initialized=1;}memset(button_held,0,sizeof(button_held));if(preset){button_pick=4;button_page=preset==4?3:(preset==2 || preset==3)?2:0;button_threshold=1;button_units=(preset==3);}
  screen();show(0);old=bb_frame();
  for(;;){vsync();now=bb_frame();delta=now-old;old=now;use=joypad();key=bb_raw;pressed=key&~previous;n=0;

@@ -43,7 +43,7 @@ def back(model,_):
   p.press('a');p.tick(40);p.press('a');p.tick(40)
   for n in range(60):
    p.press('a');p.tick(100+n%7);assert get('flicker_running')
-   p.held={p.BUTTONS[k] for k in ('a','b','start','select')};p.tick(80);p.held=set();p.tick(30);assert 'Continue' in row(p,7)
+   p.held={p.BUTTONS[k] for k in ('a','b','start','select')};p.tick(80);p.held=set();p.tick(30);assert 'Continue' in row(p,6)
    p.held={p.BUTTONS['b']};p.tick(8);p.held=set();p.tick(45)
    assert 'Flicker' in row(p,4) and 'presets' not in row(p,4),(model,n,'Continue left the test')
  finally:p.close()

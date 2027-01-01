@@ -44,10 +44,10 @@ with tempfile.TemporaryDirectory() as td:
   restored_clock(*restored,'day rollover')
   # Persist a pending halt check, then recover on a fresh emulator instance.
   press('a');preset(3);press('a');press('down');press('a');saved=bytes(p.memory[syms['_rtc_saved']:syms['_rtc_saved']+5]);assert get('rtc_dirty')
-  p.stop(save=True);boot();open_clock();assert 'RESTORE SAVED RTC?' in text();assert p.memory[0,0x98d3]==97,'Recovery prompt overwrote its frame';press('a')
+  p.stop(save=True);boot();open_clock();assert 'RESTORE RTC TIME?' in text();assert p.memory[0,0x98d3]==97,'Recovery prompt overwrote its frame';press('a')
   # No opens Live, which only reads, and the question comes back on the next visit.
   assert 'CLOCK' in text() and get('rtc_mode')==0 and journal()[:2]==b'RT',text();press('b');assert get('selected_test')==place('mbc3','Clock')
-  press('a');assert 'RESTORE SAVED RTC?' in text();press('down');press('a');assert 'CLOCK PRESETS' in text() and journal()[:2]!=b'RT'
+  press('a');assert 'RESTORE RTC TIME?' in text();press('down');press('a');assert 'CLOCK PRESETS' in text() and journal()[:2]!=b'RT'
   press('a');assert get('rtc_valid') and not snapshot()[4]&64
   assert snapshot()[3:]==saved[3:],'Recovery did not restore day / halt / carry'
   # Standard MBC3 must never offer an eighth SRAM bank or an MBC5 LED output.

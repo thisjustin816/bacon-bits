@@ -40,9 +40,11 @@ static void view(uint8_t detail,uint8_t row){
  if(!detail && _cpu==CGB_TYPE){VBK_REG=1;fill_bkg_rect(1,6,8,8,6);VBK_REG=0;}
  ui_beam(UI_BOTTOM);ui_status(led_active?"Command sent":"Output off");
 }
+static const bb_keep_t keeps[]={KEEP(led_red),KEEP(led_green),KEEP(led_blue),KEEP(led_mode),KEEP(led_period),{0,0}};
 void led_run(void) BANKED {
  last_page=255;
  uint8_t key,old=0,n,row=0,detail=0,phase=0,preset;uint16_t since=0;
+ bb_keep=keeps;
  preset=ui_presets("Cart LED presets",presets,notes,seen);if(preset==255)return;seen=1;if(preset){led_mode=preset;led_period=60;if(preset==4){led_red=255;led_green=128;led_blue=0;}color(0);}
  led_active=0;view(detail,row);
  for(;;){vsync();key=joypad();n=key&~old;old=key;
@@ -55,7 +57,7 @@ void led_run(void) BANKED {
     if(row<3)led_mode=0;if(led_active)output(phase);
    }
   }
-  if(n&J_A){led_active^=1;phase=0;since=bb_frame();if(led_active)output(phase);else led_send(0,0,0);}
+  if(n&(J_A|J_START)){led_active^=1;phase=0;since=bb_frame();if(led_active)output(phase);else led_send(0,0,0);}
   if(led_active && led_mode && (uint16_t)(bb_frame()-since)>=led_period){since=bb_frame();if(++phase==LED_STEPS)phase=0;output(phase);if(n || detail)view(detail,row);else levels();}
   else if(n)view(detail,row);
  }

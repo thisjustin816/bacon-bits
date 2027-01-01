@@ -18,7 +18,8 @@ void ui_cover(void) NONBANKED {
  SHOW_WIN;covered=1;
 }
 void ui_reveal(void) NONBANKED {if(covered){if(LY_REG<144u)vsync();HIDE_WIN;covered=0;}}
-static uint8_t saved_tiles[360], saved_attrs[360];
+uint8_t saved_tiles[360];
+static uint8_t saved_attrs[360];
 static palette_color_t saved_palette[4];
 static const palette_color_t breakfast[16] = {
  RGB(31,30,27),RGB(31,24,6),RGB(23,9,7),RGB(8,5,4),
@@ -49,11 +50,11 @@ static const card_t cards[]={{"Platform",T_PLATFORM},{"Report",T_REPORT},{"Link"
 #endif
 };
 #define CARDS ((uint8_t)(sizeof(cards)/sizeof(cards[0])))
-/* Menu-only punctuation slots hold half-cell shifts for odd-length labels, n+1
+/* Menu-only slots hold half-cell shifts for odd-length labels, n+1
    for a label of n letters; tools/check_build.py checks that every page fits.
-   The period stays out of them, because the version uses it. ui_init reloads the
+   The period and the plus sign stay out of them, because the version uses them. ui_init reloads the
    complete font before entering any test or dialog. */
-static const uint8_t label_slots[]={1,2,3,4,5,6,7,8,9,10,11,12,13,15,26,27,28,29,30,31,32,59,60,91};
+static const uint8_t label_slots[]={1,2,3,4,5,6,7,8,9,10,12,13,15,26,27,28,29,30,31,32,59,60,91,93};
 void ui_cell(uint8_t x,uint8_t y,uint8_t tile) {set_bkg_tile_xy(x,y,tile);}
 void ui_text(uint8_t x,uint8_t y,const char *s) {while(*s) ui_cell(x++,y,(uint8_t)*s++-32u);}
 /* On Color the header is the logo, drawn from VRAM bank 1; on monochrome
@@ -137,9 +138,12 @@ static void browser(uint8_t fresh) {
 
 /* Every test shares the font and frame tiles, so the modal only borrows map cells. */
 uint8_t bb_exit(void) NONBANKED {
- uint8_t keys,previous=0,choice=0,x,sprites;
+ uint8_t keys,previous=0,choice=0,x,sprites,quiet=0;const bb_keep_t *keep=bb_keep;
  bb_keys=joypad();
  if(!bb_leave())return 0;
+ /* The way out has moved settings, and the buffer that kept them is needed here. */
+ if(bb_code)bb_settings(1);
+ bb_keep=0;
  VBK_REG=0;get_bkg_tiles(0,0,20,18,saved_tiles);
  if(_cpu==CGB_TYPE) {
   VBK_REG=1;get_bkg_tiles(0,0,20,18,saved_attrs);VBK_REG=0;
@@ -154,40 +158,46 @@ uint8_t bb_exit(void) NONBANKED {
  }
  fill_bkg_rect(1,5,18,8,0);
  fill_bkg_rect(2,5,16,1,UI_CHROME+0);ui_cell(1,5,(UI_CHROME+2));ui_cell(18,5,(UI_CHROME+3));
- fill_bkg_rect(1,6,1,6,UI_CHROME+1);fill_bkg_rect(18,6,1,6,UI_CHROME+1);ui_cell(3,7,UI_CURSOR);
- {const char *s="Continue";x=5;while(*s)ui_cell(x++,7,(uint8_t)*s++-32u);}
- {const char *s="Test menu";x=5;while(*s)ui_cell(x++,10,(uint8_t)*s++-32u);}
+ fill_bkg_rect(1,6,1,6,UI_CHROME+1);fill_bkg_rect(18,6,1,6,UI_CHROME+1);ui_cell(3,6,UI_CURSOR);
+ {const char *s="Continue";x=5;while(*s)ui_cell(x++,6,(uint8_t)*s++-32u);}
+ {const char *s="Test menu";x=5;while(*s)ui_cell(x++,8,(uint8_t)*s++-32u);}
+ /* The way out needs only the D-pad, so the dialog takes an answer from it. */
+ ui_text(3,11,"A or Right");
  fill_bkg_rect(2,12,16,1,UI_CHROME+0);ui_cell(1,12,(UI_CHROME+4));ui_cell(18,12,(UI_CHROME+5));
  ui_release();
  for(;;) {
-  ui_cell(3,7,choice?0:UI_CURSOR);ui_cell(3,10,choice?UI_CURSOR:0);
+  ui_cell(3,6,choice?0:UI_CURSOR);ui_cell(3,8,choice?UI_CURSOR:0);
   vsync();keys=joypad();
   if((keys&~previous)&(J_UP|J_DOWN))choice^=1;
   if((keys&~previous)&J_B){choice=0;break;}
   if((keys&~previous)&(J_A|J_START))break;
+  /* Rolling on over the D-pad after the last press must not answer. */
+  if(keys==J_RIGHT && quiet==20u)break;
+  if(keys&~(J_UP|J_DOWN))quiet=0;else if(quiet!=20u)++quiet;
   previous=keys;
  }
  ui_release();vsync();
  if(_cpu==CGB_TYPE){set_bkg_palette(7,1,saved_palette);VBK_REG=1;set_bkg_tiles(0,5,20,8,saved_attrs+100);VBK_REG=0;}
  set_bkg_tiles(0,5,20,8,saved_tiles+100);
  if(sprites)SHOW_SPRITES;
- bb_keys=0;bb_code=0;return choice;
+ bb_keys=0;bb_code=bb_step=0;bb_keep=keep;return choice;
 }
 
 /* The assembly program's state starts here. Bytes 0 to 5 and 24 to 30 are the
    settings and the pattern, kept until the console is off; the rest belongs to
    one run. */
 #define RUMBLE_STATE ((uint8_t *)0xc000u)
-static uint8_t rumble_kept[31],rumble_seen;
+static uint8_t rumble_kept[13],rumble_seen;
+static const bb_keep_t rumble_keeps[]={{(uint8_t *)0xC000,6},{(uint8_t *)0xC018,7},{0,0}};
 void rumble_recall(void) NONBANKED {
- if(rumble_seen){memcpy(RUMBLE_STATE,rumble_kept,6);memcpy(RUMBLE_STATE+24,rumble_kept+24,7);}
+ if(rumble_seen){memcpy(RUMBLE_STATE,rumble_kept,6);memcpy(RUMBLE_STATE+24,rumble_kept+6,7);}
 }
 /* The assembly diagnostic polls its timer with interrupts disabled. */
 uint8_t rumble_gate(void) NONBANKED {
  uint8_t leave;
  set_interrupts(VBL_IFLAG);enable_interrupts();
  leave=bb_exit();
- if(leave){memcpy(rumble_kept,RUMBLE_STATE,sizeof(rumble_kept));rumble_seen=1;}
+ if(leave){memcpy(rumble_kept,RUMBLE_STATE,6);memcpy(rumble_kept+6,RUMBLE_STATE+24,7);rumble_seen=1;}
  disable_interrupts();IE_REG=0;
  return leave;
 }
@@ -207,7 +217,7 @@ void rumble_draw_gate(void) NONBANKED {
 #ifdef BB_RUMBLE
 /* The assembly program may load its own tiles, so restore every UI tile around it. */
 static void rumble_run(void) {
- bb_tiles_dirty=UI_TILES_ALL;rumble_ui_reset();bb_raw_rumble=bb_ask=1;
+ bb_tiles_dirty=UI_TILES_ALL;rumble_ui_reset();bb_raw_rumble=bb_ask=1;bb_keep=rumble_keeps;
  SWITCH_ROM(3);
  ((void (*)(void))0x4000u)();
  bb_raw_rumble=0;bb_tiles_dirty=UI_TILES_ALL;TAC_REG=0;SC_REG=0;
@@ -274,7 +284,7 @@ void main(void) {
   /* Start opens a card too, for a console whose A is dead or stuck. */
   if(pressed&(J_A|J_START)) {
    ui_release();NR52_REG=0;
-   bb_ask=bb_code=0;run_test();bb_ask=1;bb_leaving=0;
+   bb_ask=bb_code=bb_step=0;run_test();bb_ask=1;bb_leaving=0;bb_keep=0;
    NR52_REG=0;browser(1);previous=255;
   }
  }

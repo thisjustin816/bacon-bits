@@ -34,7 +34,7 @@ def alone(rom,_):
     assert cart.get('running')==(state=='running'),state
     cart.hold(CHORD,20);cart.tick(60)
     assert 'Test menu' in cart.text() and not cart.get('running'),('No dialog from the return chord',role,state,cart.text())
-    cart.press('b',after=60);assert 'Link stopped' in cart.row(4) and 'Stopped' in cart.row(17),('Continue left the page',cart.text())
+    cart.press('b',after=60);assert 'Link stopped' in cart.row(4) and 'Stop ' in cart.row(17),('Continue left the page',cart.text())
   finally:cart.close()
 
 class Two:
@@ -109,7 +109,7 @@ def states(rom,core):
    result='Pass' if late else 'Running'
    def shows(i,title,photo,last):
     assert row(i,4)[2:16].strip('# ').startswith(title) and (title!='Link' or 'held' not in row(i,4) and 'stopped' not in row(i,4)),(late,i,title,row(i,4))
-    assert ('Photo' in row(i,11) and 'both' in row(i,12) and 'first' in row(i,13))==photo,(late,i,title,[row(i,y) for y in (11,12,13)])
+    assert ('Photo' in row(i,10) and 'both' in row(i,12))==photo and not any(row(i,y)[6:14].strip() for y in (9,11,13)),(late,i,title,[row(i,y) for y in range(8,15)])
     assert last in row(i,17),(late,i,title,last,row(i,17))
    for i in (0,1):shows(i,'Link',False,result)
    p.tap(0,'b',30);shows(0,'Link held',True,result);shows(1,'Link',False,result)
@@ -120,7 +120,7 @@ def states(rom,core):
    p.tap(0,'right',30);assert 'Link held' in row(0,4) and 'Photo both first' in row(0,15),(row(0,4),row(0,15));p.tap(0,'left',30)
    p.tap(1,'b',30);shows(0,'Link held',True,result);shows(1,'Link held',True,result)
    assert not get(0,'first_code') and not get(1,'first_code'),'Holding counted as a failure'
-   p.tap(0,'b',200);shows(0,'Link stopped',False,'Pass' if late else 'Stopped');assert not get(0,'running')
+   p.tap(0,'b',200);shows(0,'Link stopped',False,'Pass' if late else 'Stop ');assert not get(0,'running')
    # The one still held keeps the picture taken while both ran, and shows the other's stop only when it stops too.
    shows(1,'Link held',True,result);p.tap(1,'b',30);shows(1,'Link stopped',False,'Fail')
   finally:link.close()

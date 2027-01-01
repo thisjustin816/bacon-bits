@@ -126,8 +126,10 @@ static void stop(void) {
 static uint8_t adjust(uint8_t v,int8_t step,uint8_t low,uint8_t high) {
  if(step>0 && v<high)++v;if(step<0 && v>low)--v;return v;
 }
+static const bb_keep_t keeps[]={KEEP(flicker_pattern),KEEP(flicker_a),KEEP(flicker_b),KEEP(flicker_lead),KEEP(flicker_cycle),KEEP(flicker_speed),KEEP(flicker_axis),KEEP(flicker_cell),KEEP(flicker_pair),KEEP(flicker_level_a),KEEP(flicker_level_b),KEEP(flicker_compare),{0,0}};
 void flicker_run(void) BANKED {
  uint8_t key,raw,candidate=0,old=0,press,page=0,sel=0,preset;int8_t step;
+ bb_keep=keeps;
  preset=ui_presets("Flicker presets",presets,notes,seen);if(preset==255)return;seen=1;
  if(preset){
   flicker_pattern=preset-1;flicker_a=flicker_b=flicker_cell=1;flicker_lead=flicker_cycle=flicker_axis=0;
@@ -146,7 +148,7 @@ void flicker_run(void) BANKED {
   }
   if(flicker_running){
    if(press&J_B){stop();settings(page,sel);continue;}
-   if(press&J_A)flicker_paused^=1;
+   if(press&(J_A|J_START))flicker_paused^=1;
    if(!flicker_paused || (press&J_RIGHT))advance();
    continue;
   }
@@ -160,6 +162,6 @@ void flicker_run(void) BANKED {
    if(page==2){if(sel==0)flicker_pattern=(flicker_pattern+4u+step)%4u;else if(sel==1)flicker_speed=adjust(flicker_speed,step,0,8);else if(sel==2)flicker_axis=(flicker_axis+3u+step)%3u;else flicker_cell=adjust(flicker_cell,step,1,8);}
    if(page==3){if(sel==0 && _cpu==CGB_TYPE)flicker_pair=(flicker_pair+3u+step)%3u;else if(sel==1)flicker_level_a=adjust(flicker_level_a,step,0,_cpu==CGB_TYPE?31:3);else if(sel==2)flicker_level_b=adjust(flicker_level_b,step,0,_cpu==CGB_TYPE?31:3);else if(sel==3)flicker_compare^=1;}
   }
-  if(press&J_A){flicker_running=1;prepare();}else if(press)settings(page,sel);
+  if(press&(J_A|J_START)){flicker_running=1;prepare();}else if(press)settings(page,sel);
  }
 }

@@ -203,7 +203,7 @@ static void read_save(void) {
  while((uint16_t)(bb_frame()-since)<130u)if(stop())return;
  if(r.clock==2u && rtc_probe()==2u)for(i=0;i!=5u;++i)if(rtc_data[i]!=first[i])r.clock=3;
 #endif
- r.save=READ;
+ r.save=READ;bb_step=0;
 }
 void report_run(void) BANKED {
  uint8_t n;
@@ -211,13 +211,13 @@ void report_run(void) BANKED {
  for(;;){
   /* The press that stopped a read must not also leave the report. */
   ui_release();
-  while(!(n=joypad()&(J_A|J_B|J_SELECT)))vsync();
+  while(!(n=joypad()&(J_A|J_B|J_SELECT|J_START)))vsync();
   if(n&J_B)return;
   if(n&J_SELECT)show(r.page==2u?0:r.page+1u);
   else {
    r.old=n;
    if(r.rom!=READ)read_rom();
-   else if(ui_confirm("Read save RAM?","Nothing is written",""))read_save();
+   else if(ui_confirm("Read save RAM?","Writes nothing",""))read_save();
    show(0);
   }
  }

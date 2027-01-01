@@ -62,7 +62,7 @@ Left and Right browse the tests, Up and Down move between rows, and A or
 Start opens one. Each test opens on a list of presets, and Continue keeps the
 last settings. Anything that erases or changes the cartridge says what is lost
 and asks first, with No selected. One broken or stuck button doesn't lock
-anything: the D-pad alone can leave every test. [The manual](MANUAL.md) covers every control and limit.
+anything: Start begins whatever A does, and the D-pad alone can leave every test. [The manual](MANUAL.md) covers every control and limit.
 
 ## Downloads
 
@@ -179,7 +179,8 @@ SHA256SUMS, and uploads the ROMs and their hashes as an artifact named by
 
 To release, run the workflow from the Actions page on the default branch with
 a new version such as `v1.2.0`. Set [VERSION](VERSION) to the same number
-first, since the menu shows it and the workflow stops if they differ. After the build passes, it tags that commit and
+first, since the menu shows it and the workflow stops if they differ. Between
+releases VERSION holds the last one with a plus sign, as in `1.2.0+`. After the build passes, it tags that commit and
 publishes the ROMs and their hashes as a release. Naming an existing version,
 or pushing its tag, rebuilds that tag and replaces its files. Asset names use
 dots between words so GitHub keeps the checksum filenames. The workflow

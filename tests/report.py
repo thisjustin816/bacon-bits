@@ -56,7 +56,7 @@ class Report(Cart):
   raise AssertionError((self.variant,name,self.text()))
  def check(self):self.press('a',after=2);self.until('A: read save RAM')
  def read(self):
-  self.press('a');assert 'Read save RAM?' in self.text() and 'Nothing is written' in self.row(8),self.text()
+  self.press('a');assert 'Read save RAM?' in self.text() and 'Writes nothing' in self.row(8),self.text()
   self.press('down');self.press('a',after=2);self.until('Nothing written')
  def letters(self):
   self.press('select');assert '2/3' in self.row(4)

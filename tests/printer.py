@@ -5,6 +5,7 @@ from pathlib import Path
 import itertools,re,shutil,tempfile
 from pyboy import PyBoy
 from cart import ORDER,ROMS,ROOT,Cart,place,symbols,variant_of
+VERSION=(ROOT/'VERSION').read_text().strip()
 
 LINE=0.10899;FRAME=154*LINE # Milliseconds at normal speed, which the instrument runs at.
 
@@ -40,7 +41,7 @@ class PrinterCart(Cart):
   if self.gap_fault:self.p.memory[self.syms['_prn_alive']],self.p.memory[self.syms['_prn_status']]=self.gap_fault
  def kept(self):
   '''The detail line's kept count on page 1, or '' before a job counted one.'''
-  r=self.row(17);return r.split('Kept')[1].strip() if 'Kept' in r else ''
+  r=self.row(17);return r.split('Kept')[1].removesuffix(f'{VERSION} ').strip() if 'Kept' in r else ''
  def status(self):
   '''The bottom border's reading, without the reply in its corner.'''
   return re.sub(r'[ #]*([0-9A-F]{2} [0-9A-F]{2})? #$','',self.row(15)).strip('# ')

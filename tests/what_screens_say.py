@@ -15,7 +15,10 @@ def until(c,words,limit=4000):
   if words in c.text():return c.tick(8)
   c.tick(4)
  raise AssertionError((words,'never shown',c.text()))
-def status(c):return c.row(15).strip('# ')
+VERSION=(ROOT/'VERSION').read_text().strip()
+def status(c):
+ """The words in the bottom border, which a result ends with the version."""
+ return c.row(15).strip('# ').removesuffix(VERSION).strip('# ')
 def sram_run(c,preset,banks=1):
  """A preset of SRAM on fewer banks, past its question."""
  c.go('SRAM');c.preset(preset);c.press('down')
@@ -39,8 +42,35 @@ def warnings(variant):
  c.go('SRAM');c.preset(1);assert 'Erases' not in c.text() and 'Read only' in c.text(),c.text();c.press('b')
  if 'Clock' in c.order:
   for preset,question in ((3,'Halt clock test?'),(4,'Change RTC time?')):
-   c.go('Clock');c.preset(preset);c.press('a');seen(c,question,'Overwrites 16','bytes of save RAM');c.press('b');c.press('b')
+   c.go('Clock');c.preset(preset);c.press('a');seen(c,question,'Overwrites 16','bytes of save RAM')
+   # The question and its two lines start in one column, each with an empty row below it.
+   assert [c.row(y)[1:3]!='  ' and c.row(y)[1]==' ' for y in range(5,12)]==[False,True,False,True,False,True,False],c.text();c.press('b');c.press('b')
  c.close()
+
+def mode_and_note(variant):
+ """No frame of SRAM's settings shows one mode with the warning of another."""
+ for cgb in (True,False):
+  c=Cart(ROMS[variant],cgb);c.go('SRAM');c.preset(1);seen_modes=set()
+  for key in ('right','right','right','left','left'):
+   c.p.button_press(key)
+   for frame in range(24):
+    c.tick()
+    if frame==8:c.p.button_release(key)
+    mode=c.row(6)[11:19].strip();seen_modes.add(mode);assert (mode=='Verify')==(status(c)=='Read only') and (mode!='Verify')==(status(c)=='Erases your save'),(cgb,key,frame,mode,status(c))
+  assert seen_modes=={'Verify','Write','Cycle'},seen_modes;c.close()
+
+def version_on_results(variant):
+ """A photo of a result names the version that gave it."""
+ for cgb in (True,False):
+  c=Cart(ROMS[variant],cgb);ends=lambda y:c.row(y).rstrip(' #').endswith(VERSION)
+  sram_run(c,1);until(c,'SRAM result');assert ends(17),c.text();c.press('b');c.press('b')
+  c.go('Burn in');c.preset(1);c.press('a',after=60);assert VERSION not in c.text();c.press('b',after=60);assert ends(15),c.text();c.press('b')
+  c.go('Slowdown');c.preset(1);c.press('a',after=60);c.press('b',after=60);assert VERSION not in c.text(),c.text();c.press('b',after=60)
+  c.go('Printer');c.preset(1);c.press('a',after=200);assert ends(17),c.text();c.press('b',after=60)
+  c.go('Link');c.press('a',after=60);c.press('a',after=60);c.press('a',after=90);assert VERSION not in c.text(),c.text();c.press('b',after=60);assert f'Stop {VERSION}' in c.row(17),c.text();c.leave()
+  if cgb:c.go('Infrared');c.preset(1);assert ends(17),c.text();c.press('b')
+  if 'Clock' in c.order:c.go('Clock');c.preset(1);assert ends(17),c.text();c.press('b')
+  c.close()
 
 def sram_results(variant):
  c=Cart(ROMS[variant]);sram_run(c,1);until(c,'SRAM result')
@@ -85,15 +115,15 @@ def clock(variant):
  c=Cart(ROMS[variant]);c.go('Clock');c.preset(3);c.press('a');c.press('down');c.press('a',after=60);assert c.get('rtc_dirty')
  kept=lambda:bytes(c.p.memory[0,0xbff0:0xbfff])
  record=kept();assert record[:2]==b'RT';again(c);c.go('Clock');c.press('a')
- seen(c,'Restore saved RTC?','A cut-off test','changed the clock');assert c.row(11)[3]!=' ','The question does not start on No'
+ seen(c,'Restore RTC time?','A cut-off test','changed the clock');assert c.row(12)[3]!=' ','The question does not start on No'
  # No opens Live, which writes nothing, and the way back stays.
  c.press('a',after=60);assert 'Clock' in c.row(4) and c.get('rtc_mode')==0 and kept()==record,c.text()
  for _ in range(3):c.press('select')
  seen(c,'Pending')
  # The tests that write stay shut until the time is put back, so nothing overwrites the only copy of it.
  c.press('select');c.press('select');c.press('right');c.press('right');assert c.get('rtc_mode')==2;c.press('a',after=60)
- seen(c,'Restore saved RTC?');c.press('a',after=60);assert not c.get('rtc_dirty') and kept()==record,c.text()
- c.press('b');c.go('Clock');c.press('a');seen(c,'Restore saved RTC?');c.press('down');c.press('a',after=60);seen(c,'Clock presets');assert kept()[:2]!=b'RT';c.close()
+ seen(c,'Restore RTC time?');c.press('a',after=60);assert not c.get('rtc_dirty') and kept()==record,c.text()
+ c.press('b');c.go('Clock');c.press('a');seen(c,'Restore RTC time?');c.press('down');c.press('a',after=60);seen(c,'Clock presets');assert kept()[:2]!=b'RT';c.close()
 
 def link(variant):
  for cgb in (True,False):
@@ -109,7 +139,7 @@ def link(variant):
   while c.get('fast'):c.press('right')
   c.press('select');seen(c,'2/2','CPU','Hold A+B+Sel+Start');c.press('select');seen(c,'1/2')
   c.press('a',after=60);assert c.get('running'),'A did not start';seen(c,'Waiting for')
-  c.press('b',after=40);assert not c.get('running');seen(c,'Link stopped');assert status(c)=='Stopped' and c.row(17).strip().startswith('Stopped'),c.text();unseen(c,'Waiting');c.leave()
+  c.press('b',after=40);assert not c.get('running');seen(c,'Link stopped');assert status(c)=='Stopped' and c.row(17).strip().startswith('Stop '),c.text();unseen(c,'Waiting');c.leave()
   if cgb:
    # Double speed is kept like every other setting.
    c.go('Link');c.press('a',after=60);c.press('a',after=60);c.press('select')
@@ -160,7 +190,7 @@ def printer(variant):
   assert c.row(15).rstrip()[-1]=='#' and '  #' not in c.row(15)[2:],('The border has a gap',c.row(15));c.press('select')
  c.close()
 
-CHECKS=(warnings,sram_results,retention,burn_in,clock,link,rumble,display,platform,menu,led,printer)
+CHECKS=(warnings,mode_and_note,version_on_results,sram_results,retention,burn_in,clock,link,rumble,display,platform,menu,led,printer)
 def main():
  a=argparse.ArgumentParser();a.add_argument('variant',nargs='?',choices=list(ROMS));args=a.parse_args();failures=0
  with concurrent.futures.ProcessPoolExecutor(4) as pool:

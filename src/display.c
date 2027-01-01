@@ -56,8 +56,10 @@ static void settings(uint8_t page,uint8_t selected) {
   end=ui_decimal(v,1u<<width_step());*end++=' ';*end++='p';*end++='x';*end=0;ui_field(2,"Width",v,selected==2);ui_field(3,"Axis",display_axis?"Vert":"Horiz",selected==3);
  }else {ui_value(0,"Px/frame",display_speed,selected==0);ui_value(1,"Every fr",display_interval,selected==1);ui_field(2,"Invert",display_invert?"Yes":"No",selected==2);ui_field(3,"Mode","Full LCD",0);}
 }
+static const bb_keep_t keeps[]={KEEP(display_pattern),KEEP(display_color),KEEP(display_width),KEEP(display_axis),KEEP(display_speed),KEEP(display_interval),KEEP(display_invert),{0,0}};
 void display_run(void) BANKED {
  uint8_t key,old=0,press,page=0,sel=0,phase=0;uint16_t since=0;
+ bb_keep=keeps;
  {uint8_t preset=ui_presets("Display presets",presets,notes,seen);if(preset==255)return;seen=1;
  if(preset){display_width=display_axis=display_color=display_invert=0;display_speed=2;display_interval=30;display_pattern=preset==1?2:preset==2?4:preset==3?5:6;}}
  display_running=0;settings(page,sel);
@@ -69,7 +71,7 @@ void display_run(void) BANKED {
     else {if(sel==0){if(step<0 && display_speed>1)--display_speed;if(step>0 && display_speed<8)++display_speed;}
      else if(sel==1){if(step<0 && display_interval>1)--display_interval;if(step>0 && display_interval<60)++display_interval;}else if(sel==2)display_invert^=1;}
    }
-   if(press&J_A){display_running=1;phase=0;prepare();since=bb_frame();}else if(press)settings(page,sel);
+   if(press&(J_A|J_START)){display_running=1;phase=0;prepare();since=bb_frame();}else if(press)settings(page,sel);
   /* Redrawing the settings turns the LCD on again. */
   }else {if(press&J_B){display_running=display_ready=0;DISPLAY_OFF;SCX_REG=SCY_REG=0;settings(page,sel);continue;}
    if(press&J_SELECT){display_invert^=1;palettes(phase,1);}

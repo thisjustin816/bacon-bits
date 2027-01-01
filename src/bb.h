@@ -51,6 +51,17 @@ uint8_t bb_joypad(void) NONBANKED;
 uint8_t bb_exit(void) NONBANKED;
 uint8_t bb_leave(void) NONBANKED;
 extern uint8_t bb_raw,bb_stuck,bb_watch,bb_ask,bb_code,bb_leaving;
+/* How much of the way out has been entered. A screen that changes by itself, or
+   by anything but the D-pad, sets it back to 0. */
+extern uint8_t bb_step;
+/* What the D-pad can change in the open test, ending with a size of 0. The way
+   out puts these back as they were before its first press. */
+typedef struct {uint8_t *at;uint8_t size;} bb_keep_t;
+#define KEEP(x) {(uint8_t *)&(x),sizeof(x)}
+extern const bb_keep_t *bb_keep;
+void bb_settings(uint8_t back) NONBANKED;
+/* Counts a direction that a test saw between two readings of the pad. */
+void bb_tap(uint8_t pad) NONBANKED;
 void platform_run(void) BANKED;
 void link_run(void) BANKED;
 void audio_run(void) BANKED;
@@ -78,6 +89,9 @@ void ui_value(uint8_t row,const char *label,uint32_t value,uint8_t selected);
 void ui_beam(uint8_t y);
 void ui_status(const char *text);
 void ui_corner(const char *text);
+/* Ends row y with the version, so that a photo of a result names it. */
+void ui_version(uint8_t y);
+extern const char bb_version[];
 uint8_t ui_confirm(const char *message,const char *note,const char *more);
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen);
 uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED;
@@ -107,6 +121,7 @@ extern uint16_t ui_revision;
 #define UI_TILES_BORROWED 1u
 #define UI_TILES_ALL 2u
 extern uint8_t bb_tiles_dirty;
+extern uint8_t saved_tiles[360];
 /* Set when the window map (9C00) holds something other than the blank cover. */
 extern uint8_t bb_cover_dirty,bb_header_dirty;
 void ui_reveal(void) NONBANKED;

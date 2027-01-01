@@ -63,7 +63,7 @@ p=patch(p,'void main(void) {','void link_run(void) BANKED {')
 p=patch(p,'void serial_isr(void) {','void serial_isr(void) NONBANKED {')
 p=patch(p,'RGB(31,31,27), RGB(21,24,19), RGB(10,14,10), RGB(1,3,2)', 'RGB(31,30,27), RGB(31,24,6), RGB(23,9,7), RGB(8,5,4)')
 p=patch(p,'    font_init(); handle', '    link_exit = 0; running = 0;\n    font_init(); handle')
-p=patch(p,'        if (pressed & J_UP)', '        if (bb_leave()) {\n            if (bb_exit()) { link_exit = 1; return; }\n            previous = 0; continue;\n        }\n        if (pressed & J_UP)')
+p=patch(p,'        if (pressed & J_UP)', '        if (bb_leave()) {\n            if (bb_exit()) { link_exit = 1; return; }\n            previous = 0; dirty = 1; continue;\n        }\n        if (pressed & J_UP)')
 p=patch(p,'font_base = ((pmfont_handle)handle)->first_tile;', 'font_base=128;LCDC_REG|=0x10u;set_bkg_data(128,64,bb_font);')
 p=patch(p,'    menu(); shown_running', '    menu(); if (link_exit) goto cleanup; shown_running')
 p=patch(p,'        keys = joypad(); pressed = keys & ~previous; previous = keys;','        if (!running && bb_exit()) goto cleanup;\n        keys = joypad(); pressed = keys & ~previous; previous = keys;')
@@ -127,7 +127,7 @@ p=patch(p,'        if (pressed & J_B) { running = 0; SC_REG = 0; frozen = 0; }',
             else { running = 0; SC_REG = 0; frozen = 0; }
         }''')
 p=patch(p,'    clear_screen(); start_test();','    link_begin(); start_test();')
-p=patch(p,'    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n','    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n#ifndef BB_AUTORUN\n    {uint8_t preset=ui_presets("Link presets",link_preset_names,link_preset_notes,link_seen);if(preset==255)goto cleanup;link_seen=1;link_preset(preset);}\n#endif\n    bb_ask=1;\n')
+p=patch(p,'    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n','    set_interrupts(VBL_IFLAG | SIO_IFLAG);\n#ifndef BB_AUTORUN\n    {uint8_t preset=ui_presets("Link presets",link_preset_names,link_preset_notes,link_seen);if(preset==255)goto cleanup;link_seen=1;link_preset(preset);}\n#endif\n    bb_ask=1; bb_keep=link_keeps;\n')
 a=p.index('    font_init(); handle',p.index('void link_run'));b=p.index('    SHOW_BKG;',a)
 p=p[:a]+'''    link_exit=0;running=0;link_view=255;ui_init();
     vsync();set_sprite_palette(0,1,colors);

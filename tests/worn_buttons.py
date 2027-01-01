@@ -1,22 +1,22 @@
-"""Every instrument with one button dead or stuck, and every question with one worn button.
+"""Every instrument with one button dead or stuck.
 
 A dead button is never pressed. A stuck one is down from the start of the
-session. With either, each card must still open, run and give the menu back.
-A stuck button, or one that chatters, must never answer Yes to a question that
-erases. In Buttons the D-pad way out must not disturb the counts, and ordinary
-testing must never set it off.
+session. With either, each card must still open, run its test and give the menu
+back. In Buttons the D-pad way out must not disturb the counts, and ordinary
+testing must never set it off. Questions that erase are in erase_questions.py.
 """
-from pathlib import Path
-import argparse,concurrent.futures,random
-from cart import ORDER,ROMS,Cart,base,variant_of
+import argparse,concurrent.futures
+from cart import ROMS,Cart
 BUTTONS=('up','down','left','right','a','b','select','start')
 OPPOSITE={'up':'down','down':'up','left':'right','right':'left'}
 CODE=('up','up','down','down','left','right','left','right')
 CHORD=('a','b','select','start')
 # These need all four buttons held to leave, since B is part of what they do.
 ASKS=('Buttons','Link','Rumble')
-# A second press starts these without changing anything a person keeps.
-RUNS=('Audio','Display','Cart LED','Infrared','Flicker','Slowdown','Burn in')
+# What is set while each of these runs, started by A or Start alone.
+RUNS={'Audio':'tone_playing','Display':'display_running','Cart LED':'led_active','Infrared':'ir_running','Flicker':'flicker_running','Slowdown':'slow_running','Burn in':'burn_running','Clock':'rtc_running','Link':'running'}
+# These work through a job instead, and show a word of their own once started.
+JOBS={'SRAM':'SRAM result','Printer':'No printer','Report':'Nothing written','Big ROM':'Pass','Platform':'Probe'}
 
 class Worn(Cart):
  """A console with one worn button. Pressing a dead or stuck one is a mistake in the test."""
@@ -39,7 +39,21 @@ class Worn(Cart):
   name=self.order[self.get('selected_test')]
   self.press(self.opener,after=100);assert not self.menu(),(name,'did not open',self.dead,self.stuck)
   if 'presets' in self.row(4):self.press(self.opener,after=100);assert 'presets' not in self.row(4),(name,'no preset chosen',self.text())
-  if run and name in RUNS and self.opener=='a':self.press('a',after=90)
+  # Infrared says at once that an original Game Boy has no port, and runs nothing.
+  if not run or 'No CGB IR port' in self.text():return
+  if name=='Report':
+   for _ in range(200):
+    if 'read save RAM' in self.text():break
+    self.tick(4)
+   self.tick(20)
+  self.press(self.opener,after=90)
+  if name in RUNS:assert self.get(RUNS[name]),(name,'did not start',self.dead,self.stuck,self.text())
+  else:
+   if name=='Report':self.press('down' if self.usable('down') else 'up');self.press(self.opener)
+   for _ in range(1200):
+    if JOBS[name] in self.text():return
+    self.tick(4)
+   raise AssertionError((name,'did not start',self.dead,self.stuck,self.text()))
  def code(self):
   for key in CODE:self.press(key,after=8)
  def answer_menu(self):
@@ -65,11 +79,10 @@ def every_card(variant,cgb,kind,button):
  c=Worn(ROMS[variant],cgb,**{kind:button})
  try:
   for name in c.order:
-   for run in (False,True) if name in RUNS else (False,):
+   for run in (False,True) if name in RUNS or name in JOBS else (False,):
     c.reach(name);c.enter(run);c.leave()
-  if button!='a':
-   # A stuck button does not end a Slowdown run on its first update.
-   c.reach('Slowdown');c.enter(True);c.tick(120);assert c.get('slow_running'),(kind,button,'ended the run by itself',c.text());c.leave()
+  # A stuck button does not end a Slowdown run on its first update.
+  c.reach('Slowdown');c.enter(True);c.tick(120);assert c.get('slow_running'),(kind,button,'ended the run by itself',c.text());c.leave()
   # The worn button can also be shown: a stuck one is drawn as held in Buttons and counts once a visit, and a dead one never counts.
   c.reach('Buttons');c.enter();c.tick(60);index=c.syms['_button_presses'];bit={'right':0,'left':1,'up':2,'down':3,'a':4,'b':5,'select':6,'start':7}[button]
   if kind=='stuck':assert c.get('bb_raw')>>bit&1,('Buttons does not see the stuck button',button)
@@ -81,60 +94,9 @@ def code_everywhere(variant,cgb):
  c=Worn(ROMS[variant],cgb,dead='b')
  try:
   for name in c.order:
-   for run in (False,True) if name in RUNS else (False,):c.reach(name);c.enter(run);c.leave()
+   for run in (False,True) if name in RUNS or name in JOBS else (False,):c.reach(name);c.enter(run);c.leave()
   c.reach('SRAM');c.press('a',after=60);c.code();c.tick(150);assert c.menu(),('A list of presets kept the person',c.text())
  finally:c.close()
-
-def saved(c):return [bytes(c.p.memory[bank,0xa000:0xbfff]) for bank in range(4)]
-def fill(c):
- rng=random.Random(9)
- for bank in range(4):c.p.memory[bank,0xa000:0xc000]=[rng.randrange(256) for _ in range(8192)]
-# The questions that can change a cartridge: card, preset and the words of the question.
-def questions(variant):
- yield from (('SRAM',preset,'Erase save RAM?') for preset in (2,3,4))
- if 'Clock' in ORDER[variant]:yield from (('Clock',3,'Halt clock test?'),('Clock',4,'Change RTC time?'))
-def ask(c,name,preset,words,key='a'):
- c.go(name);c.preset(preset);c.press(key,after=40);assert words in c.text(),(name,preset,c.text());assert c.row(11)[3]!=' ' and c.row(13)[3]==' ','The question does not start on No'
-def unchanged(c,before,*context):
- assert saved(c)==before and not (c.syms.get('_ram_stage') and c.get('ram_stage')),(*context,'the save changed')
-
-def never_confirms(variant,name,preset,words):
- for button in BUTTONS:
-  for how in ('stuck at the question','stuck after moving','chatters'):
-   c=Cart(ROMS[variant]);fill(c);before=saved(c);rng=random.Random(button+how)
-   try:
-    ask(c,name,preset,words)
-    if how=='stuck after moving':
-     # The button goes down on Yes at the worst moment: together with the press that chose it.
-     if button in ('up','down'):c.close();c=None;continue
-     c.p.button_press('down');c.p.button_press(button);c.tick(8);c.p.button_release('down');c.tick(500)
-     # One press of A or Start is a fresh one only when its button came up first, so it must not answer here.
-     assert button in ('b','a','start') or words in c.text(),(button,c.text());unchanged(c,before,name,preset,button,how)
-    elif how=='stuck at the question':c.p.button_press(button);c.tick(700);unchanged(c,before,name,preset,button,how)
-    else:
-     for _ in range(160):c.p.button_press(button);c.tick(rng.randint(1,4));c.p.button_release(button);c.tick(rng.randint(1,4))
-     c.tick(60);unchanged(c,before,name,preset,button,how)
-   finally:
-    if c:c.close()
-
-def opener_stays_down(variant,name,preset,words):
- """A sticks as it opens the question. It must not answer; Down then Start still can."""
- c=Cart(ROMS[variant]);fill(c);before=saved(c)
- try:
-  c.go(name);c.preset(preset);c.p.button_press('a');c.tick(400);assert words in c.text(),c.text();unchanged(c,before,name,preset,'held A')
-  c.press('down');c.tick(200);assert words in c.text(),c.text();unchanged(c,before,name,preset,'held A on Yes')
-  c.press('start');c.tick(60);assert words not in c.text() and saved(c)!=before,(name,preset,'Start could not answer with A stuck',c.text())
- finally:c.close()
-
-def yes_needs_a_new_press(variant,name,preset,words):
- """A and Start pressed within six frames of the move to Yes do nothing; a later press answers."""
- for key in ('a','start'):
-  c=Cart(ROMS[variant]);fill(c);before=saved(c)
-  try:
-   ask(c,name,preset,words);c.p.button_press('down');c.tick(3);c.p.button_press(key);c.tick(6);c.p.button_release('down');c.tick(40);c.p.button_release(key);c.tick(30)
-   assert words in c.text(),(key,c.text());unchanged(c,before,name,preset,key,'with the move')
-   c.press(key);c.tick(60);assert words not in c.text() and saved(c)!=before,(name,preset,key,'Yes never answered',c.text())
-  finally:c.close()
 
 def buttons_page(variant):
  """Buttons counts what is pressed, and nothing but the exact code opens the dialog."""
@@ -182,7 +144,6 @@ def main():
  for variant in ([args.variant] if args.variant else ROMS):
   jobs+=[(every_card,variant,True,kind,button) for kind in ('dead','stuck') for button in BUTTONS]
   jobs+=[(code_everywhere,variant,cgb) for cgb in (True,False)]+[(buttons_page,variant)]
-  jobs+=[(check,variant,*question) for check in (never_confirms,opener_stays_down,yes_needs_a_new_press) for question in questions(variant)]
  failures=[]
  with concurrent.futures.ProcessPoolExecutor(4) as pool:
   runs=[(job,pool.submit(*job)) for job in jobs]
@@ -190,6 +151,6 @@ def main():
    try:run.result()
    except AssertionError as error:failures.append((check.__name__,rest,error.args));print('FAILED',check.__name__,rest,str(error.args)[:900],flush=True)
  assert not failures,f'{len(failures)} of {len(jobs)} failed'
- print(f'{len(jobs)} runs: every card opens and gives the menu back with any one button dead or stuck, no worn button answers a question that erases, and the D-pad way out leaves Buttons alone')
+ print(f'{len(jobs)} runs: every card opens, runs its test and gives the menu back with any one button dead or stuck, and the D-pad way out leaves Buttons alone')
 
 if __name__=='__main__':main()

@@ -41,7 +41,7 @@ void pd_show(void) BANKED {uint8_t key,old=0,pick=0,failed=!!pd_mask,signature=0
  if(failed)while(!(pd_mask&(1u<<pick)))++pick;draw(pick,failed,signature);shown=pick|(failed<<4)|(signature<<5);ui_release();
  for(;;){vsync();key=joypad();n=key&~old;old=key;if(n&J_B)break;
  if((n&J_SELECT) && pd_cgb)signature^=1;
- if(n&J_A){failed=(!failed && pd_mask);if(failed && !(pd_mask&(1u<<pick)))while(!(pd_mask&(1u<<pick)))pick=(pick+1)%13;}
+ if(n&(J_A|J_START)){failed=(!failed && pd_mask);if(failed && !(pd_mask&(1u<<pick)))while(!(pd_mask&(1u<<pick)))pick=(pick+1)%13;}
  if(n&(J_LEFT|J_RIGHT)){do{pick=(pick+((n&J_LEFT)?12:1))%13;}while(failed && !(pd_mask&(1u<<pick)));signature=0;}
  /* Redraw only when the view changed; an identical redraw blinks the screen.
     Without CGB readings every view is the same. */
@@ -65,6 +65,7 @@ static void summary(void) {
  move_sprite(0,84,72);
  ui_text(1,10,pd_hardware);
  ui_status(pd_cgb?display_name():"No CGB probes");
+ if(pd_cgb && strlen(display_name())<10u)ui_corner(bb_version);
  /* The count is of emulator signs, so 0 is the good answer. */
  if(pd_cgb){char s[20],*end=s;if(pd_likely){strcpy(s,"Emu likely");end+=10;if(failed)*end++=' ';}
   if(!pd_likely || failed){end=ui_decimal(end,failed);strcpy(end,pd_likely?" found":" emu tells found");}ui_line(UI_DETAIL,s);}
@@ -79,6 +80,6 @@ void pd_summary(void) BANKED {
   if(key!=candidate){candidate=key;continue;}
   n=key&~old;old=key;
   if(key==J_B && n)return;
-  if(n && (key==J_A || key==J_SELECT)){pd_show();summary();old=0;}
+  if(n && (key==J_A || key==J_SELECT || key==J_START)){pd_show();summary();old=0;}
  }
 }

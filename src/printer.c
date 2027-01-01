@@ -168,6 +168,7 @@ static void view(void) {
  /* Kept is counted only once every strip went out. */
  if(!prn_kept)ui_line(UI_DETAIL,"");
  else {s[0]='K';s[1]='e';s[2]='p';s[3]='t';s[4]=' ';ui_decimal(s+5,prn_kept);s[6]=' ';s[7]='o';s[8]='f';s[9]=' ';ui_decimal(s+10,sent);ui_line(UI_DETAIL,s);}
+ if(prn_state)ui_version(UI_DETAIL);
  readout();
 }
 static const char *part_text(uint8_t result){return result==1u?"Printed":result?(prn_state==PRN_STOPPED?"Stopped":"Failed"):"-";}
@@ -185,8 +186,10 @@ static void check_view(void) {
  ui_line(UI_DETAIL,running?"":prn_stage==4u?((prn_gap&0x10u)?"Init needed":"Init not needed"):prn_stage?"Did not finish":"A: run the check");
  readout();
 }
+static const bb_keep_t keeps[]={KEEP(prn_strips),KEEP(prn_pause),KEEP(prn_byte),KEEP(prn_fast),{0,0}};
 void printer_run(void) BANKED {
  uint8_t preset,key,old=0,n,was_fast,page=0;
+ bb_keep=keeps;
  preset=ui_presets("Printer presets",presets,notes,seen);if(preset==255)return;seen=1;
  if(preset){prn_strips=4;prn_pause=preset==2?10u:preset==3?20u:0;prn_byte=preset==4?6u:1u;prn_fast=0;}
  /* Normal speed gives the printer its 8,192 Hz clock; CPU Double prints at a Color's
@@ -209,7 +212,7 @@ void printer_run(void) BANKED {
    if(n&J_RIGHT){if(*v<high)++*v;}else if(*v>low)--*v;
   }
   }
-  if(n&J_A){ui_status("Sending");if(page)check();else{bb_cpu(prn_fast);job();bb_cpu(0);}ui_release();old=0;}
+  if(n&(J_A|J_START)){ui_status("Sending");if(page)check();else{bb_cpu(prn_fast);job();bb_cpu(0);}ui_release();old=bb_step=0;}
   if(n){if(page)check_view();else view();}
  }
  bb_cpu(was_fast);

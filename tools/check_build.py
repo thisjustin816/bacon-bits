@@ -30,7 +30,8 @@ for name,start,size in areas:
  print(f'{name}: {size} bytes, ends {start+size:05x}')
 # Slowdown's timed code runs while any bank is mapped and its cycle counts
 # leave out bank switching, so it must sit in bank 0.
-for name in ('_slow_burn','_slow_vbl','_slow_update'):assert syms[name]<0x4000,(name,hex(syms[name]))
+for name in ('_slow_burn','_slow_vbl','_slow_update','_slow_joy'):assert syms[name]<0x4000,(name,hex(syms[name]))
+assert rom[0x60:0x63]==bytes([0xc3])+syms['_slow_joy'].to_bytes(2,'little'),('The joypad vector does not reach its handler',rom[0x60:0x63].hex())
 assert syms['_slowdown_run']>>16==1,'Slowdown moved out of its allocated code bank'
 # Burn In's scratch test writes all of the shared buffer and Slowdown's run
 # state must stay inside it.
@@ -88,7 +89,7 @@ assert label_slots.isdisjoint(focus_slots), 'Focus patterns overlap centered-lab
 assert max(label_slots)<ui['UI_FONT_COUNT'],'Centered-label slots run past the font'
 # The version on the menu is drawn from the same font, so none of its characters may be borrowed.
 version=(ROOT/'VERSION').read_text().strip()
-assert re.fullmatch(r'\d+\.\d+\.\d+',version) and len(version)<=8 and label_slots.isdisjoint(ord(c)-32 for c in 'v'+version+' of'),('Version text uses a centered-label slot',version)
+assert re.fullmatch(r'\d+\.\d+\.\d+\+?',version) and len(version)<=6 and label_slots.isdisjoint(ord(c)-32 for c in 'v'+version+' of'),('Version text uses a centered-label slot',version)
 # An odd label of n letters borrows n+1 slots on its page.
 from cards import CARDS
 for release,names in CARDS.items():
@@ -169,6 +170,6 @@ wide=[];asked=0
 for path in sorted(ROOT.glob('src/*.c'))+sorted(ROOT.glob('src/*.inc')):
  for args in call_arguments(path.read_text(),'ui_confirm'):
   texts=re.findall(r'"((?:[^"\\]|\\.)*)"',','.join(args))
-  asked+=len(texts);wide+=[(path.name,text) for text in texts if len(text)>18]
-assert asked and not wide,('Question wider than the 18 columns inside its box',wide)
-print(f'Every question fits the 18 columns inside its box ({asked} strings)')
+  asked+=len(texts);wide+=[(path.name,text) for text in texts if len(text)>17]
+assert asked and not wide,('Question wider than the 17 columns from its left edge',wide)
+print(f'Every question fits the 17 columns from its left edge ({asked} strings)')

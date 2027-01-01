@@ -94,6 +94,7 @@ static const char *const link_rates[]={"Paced","Burst","Full","Custom"};
 static const char *const link_preset_names[]={"","Soak","Packets only","Full speed","Busy game"};
 static const char *const link_preset_notes[]={"Keep settings","All load / burst","Sustain / paced","Fast wire / 2x CPU","8 lines masked"};
 static uint8_t link_seen;
+static const bb_keep_t link_keeps[]={KEEP(host),KEEP(profile),KEEP(rate_mode),KEEP(fast),KEEP(double_cpu),KEEP(burst_len),KEEP(idle_step),KEEP(masked_step),{0,0}};
 /* Every preset sets each setting but the role, which each console picks. */
 static void link_preset(uint8_t preset) {
  if(!preset)return;
@@ -150,11 +151,12 @@ void draw(void) {
   if(fresh){ui_scene(2,(uint8_t)good);ui_text(1,13,host?"Host":"Peer");ui_text(14,13,host?"Peer":"Host");}
   else ui_scene_part((uint8_t)good,4,0,9,2);
   if(running)service();
-  ui_count(6,9,good,8);
-  /* Between the drawn consoles, so that the reason for a failure stays in view.
-     Written only when it changes: each redraw takes its time from the traffic. */
+  ui_count(6,8,good,8);
+  /* Between the consoles and clear of their names, so that the reason for a
+     failure stays in view. Written only when it changes: each redraw takes its
+     time from the traffic. */
   if((running && frozen)!=link_asked){
-   link_asked=!link_asked;ui_pad(6,11,link_asked?"Photo":"",5);ui_pad(6,12,link_asked?"both":"",5);ui_pad(6,13,link_asked?"first":"",5);
+   link_asked=!link_asked;ui_pad(6,10,link_asked?"Photo":"",5);ui_pad(6,12,link_asked?"both":"",5);
   }
   if(running)service();
   link_status(failed()?failures[first_code]:!good && !running?"Stopped":!good?host?"Waiting for peer":"Waiting for host":"Packets accepted");
@@ -178,9 +180,10 @@ void draw(void) {
  if(running)service();
  if(!page && link_detail>=4)link_status(link_snap_status[link_detail-4u]);
  else if(page==2 && link_detail==3)link_status("Last over 75%");
- else if(page || link_detail)link_status(failed()?failures[first_code]:running && frozen?"Photo both first":!profile && page==1?"Sustain profile":"Detailed view");
+ else if(page || link_detail)link_status(failed()?failures[first_code]:running && frozen?"Photo both first":!profile && page==1?"Sustain profile":"Hold all 4: exit");
  {char *end=link_time(value,elapsed_seconds);uint8_t x=19u-(uint8_t)(end-value);
-  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good && running?"Wait":profile && mark_overdue?"Stalled":elapsed_seconds>=PASS_SECONDS?"Pass":running?"Running":"Stopped",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);}
+  ui_cell(0,UI_DETAIL,0);ui_pad(1,UI_DETAIL,failed()?"Fail":!good && running?"Wait":profile && mark_overdue?"Stalled":elapsed_seconds>=PASS_SECONDS?"Pass":running?"Running":"Stop",x-1u);ui_text(x,UI_DETAIL,value);ui_cell(19,UI_DETAIL,0);
+  if(!running && x>12u)ui_text(6,UI_DETAIL,bb_version);}
  if(running)service();
 }
 static void link_detail_change(uint8_t pressed) {

@@ -4,7 +4,7 @@
 ;; cycle counts do not include bank switches.
 
 	.module slowdown_asm
-	.globl _shadow_OAM, _sys_time, __vbl_done, _joypad
+	.globl _shadow_OAM, _sys_time, __vbl_done
 
 	;; Readout cells in the background map at 9800.
 	FRAMES_AT = 0x994B	; row 10, column 11
@@ -52,6 +52,10 @@ _slow_last::
 _slow_tick_lag::
 	.ds 3
 _slow_keys::
+	.ds 1
+;; Directions pressed since the run began, seen by the joypad interrupt, so a
+;; tap that falls inside a long burn still counts.
+_slow_tap::
 	.ds 1
 _slow_update_x::
 	.ds 1
@@ -101,6 +105,62 @@ _slow_burn::
 	BCD_DIGITS
 	dec bc
 	.endm
+
+;; The pad as GBDK's joypad() reads it, in the same cycles. It leaves the D-pad
+;; selected, which is what lets a direction raise the interrupt.
+_slow_pad:
+	ld a,#0x20
+	ldh (0x00),a
+	ldh a,(0x00)
+	ldh a,(0x00)
+	ldh a,(0x00)
+	and #0x0F
+	ld e,a
+	ld a,#0x10
+	ldh (0x00),a
+	ldh a,(0x00)
+	ldh a,(0x00)
+	ldh a,(0x00)
+	ldh a,(0x00)
+	ldh a,(0x00)
+	ldh a,(0x00)
+	and #0x0F
+	swap a
+	or e
+	cpl
+	ld e,a
+	ld a,#0x20
+	ldh (0x00),a
+	ld a,e
+	ret
+
+;; Runs only during a run, when a button line falls. A direction that is down
+;; already, such as a stuck one, is not a tap.
+_slow_joy::
+	push af
+	push bc
+	ldh a,(0x00)
+	bit 4,a
+	jr nz,1$
+	;; Some emulators fill in the buttons only when the register is written.
+	ld a,#0x20
+	ldh (0x00),a
+	ldh a,(0x00)
+	ldh a,(0x00)
+	cpl
+	and #0x0F
+	ld b,a
+	ld a,(_slow_keys)
+	cpl
+	and b
+	ld b,a
+	ld a,(_slow_tap)
+	or b
+	ld (_slow_tap),a
+1$:
+	pop bc
+	pop af
+	reti
 
 _slow_vbl::
 	;; D masks a digit and E holds the tile of '0'.
@@ -245,7 +305,7 @@ _slow_update::
 	adc a,#0
 	ld (hl),a
 
-	call _joypad
+	call _slow_pad
 	ld b,a
 	ld hl,#_slow_keys
 	ld a,(hl)
@@ -258,7 +318,8 @@ _slow_update::
 	cp #0xF0
 	jr z,12$
 	;; B stops the run, and so does Up, the first press of the way out.
-	ld a,c
+	ld a,(_slow_tap)
+	or c
 	and #0x24
 	jr nz,11$
 	;; 99 99 9x is the last block of ten before the six digits roll over.

@@ -61,15 +61,25 @@ with `make -j1`: the parallel build can race on a helper program.
 | Printer | Every packet's order, the strip pauses and data-byte spacing as sent, other packets at full rate, the sheet strip by strip on PyBoy's printer, error, stop and no-printer readings, CPU Double sending every byte at double speed with 200 ms pauses kept, CPU speed restored, and the Init check pages: no Init before its data packet, the wait for two idle replies, 200 ms of quiet or one 00 byte 20 ms before it, replies of 14, 08, 10 and none shown as the status byte and Refused, and part failures and stop | A printer's timeouts, reset and replies, which PyBoy's printer does not model, whether a printer refuses data after a print with no Init, after a quiet reset or after a 00 byte, and whether it takes the double-speed clock |
 
 `worn_buttons` runs every card with each of the eight buttons dead and then
-stuck, and requires a way back to the menu each time. It holds a stuck or
-chattering button over every question that erases, and none may be confirmed.
-On the Buttons page it requires the counts to match the presses made, and that
-testing diagonals, holds and taps never leaves the page.
+stuck. Each test must open, run and give the menu back. On the Buttons page it
+requires the counts to match the presses made, and that testing diagonals,
+holds and taps never leaves the page.
+`erase_questions` fills every byte of every save bank, moves each question that
+erases or sets the clock to Yes, and compares all of it afterward. It presses
+the four buttons that leave a test in every order, close together and far
+apart, with one or two missing, and lets them go together or late, as a CGB and
+as a DMG. It holds a stuck or chattering button over each question. Only A or
+Start alone may answer.
+`way_out` leaves every card with the D-pad alone from each page and row, at
+rest and running, with taps of two frames (four in Link), and requires the
+settings to be as they were. It puts each other button into the sequence at
+each place, and a result between two presses; neither may leave.
 `what_screens_say` reads the text a person decides by: the warnings before a
 save is erased or changed, what SRAM and Burn In claim after each ending, the
 Clock's recovery prompt, the settings that must survive leaving Link and
 Rumble, the version on the menu, and what each release and an original Game Boy
-are offered. Both run on all five releases.
+are offered. It also requires SRAM's mode and its warning to change in the same
+frame. All four run on all five releases.
 
 `smoke`, `variants` and `graphical_ui` cover entry routes and safe initial
 states. Their broad checks supplement the diagnostic-specific suites.

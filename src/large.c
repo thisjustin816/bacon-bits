@@ -56,7 +56,7 @@ static void show(void) {
   counts();
   vsync();ui_field(3,"Result",state==PASS?"Pass":state==FAIL?"Fail":state==STOPPED?"Stopped":state==READING?"Reading":"Not run",0);
   ui_line(UI_DETAIL,SPACE);
-  ui_status(state==READING?"B: stop":"A: read");
+  ui_status(state==READING?"B: stop":"A: read");if(state>=STOPPED)ui_corner(bb_version);
   return;
  }
  if(first==BB_ROM_BANKS){
@@ -106,18 +106,19 @@ static uint8_t far_jumps(void) {
 }
 static void read_all(void) {
  page=0;good=0;jumps_good=0;first=BB_ROM_BANKS;state=READING;show();
- state=!in_order() || !far_jumps()?STOPPED:first==BB_ROM_BANKS?PASS:FAIL;
+ state=!in_order() || !far_jumps()?STOPPED:first==BB_ROM_BANKS?PASS:FAIL;bb_step=0;
 }
+static const bb_keep_t keeps[]={KEEP(whole),KEEP(state),KEEP(first),{0,0}};
 void large_run(void) BANKED {
  uint8_t n;
- page=0;old=joypad();if(state==NOT_RUN)first=BB_ROM_BANKS;show();
+ bb_keep=keeps;page=0;old=joypad();if(state==NOT_RUN)first=BB_ROM_BANKS;show();
  for(;;){
   /* The press that stopped a read must not also leave. */
   ui_release();
-  while(!(n=joypad()&(J_A|J_B|J_SELECT|J_LEFT|J_RIGHT)))vsync();
+  while(!(n=joypad()&(J_A|J_B|J_SELECT|J_START|J_LEFT|J_RIGHT)))vsync();
   if(n&J_B)return;
   if(n&J_SELECT)page^=1u;
-  else if(n&J_A){old=n;read_all();}
+  else if(n&(J_A|J_START)){old=n;read_all();}
   else if(!page){whole^=1u;state=NOT_RUN;first=BB_ROM_BANKS;}
   show();
  }

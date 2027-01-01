@@ -1,5 +1,6 @@
 #pragma bank 1
 #include "bb.h"
+#include <gb/isr.h>
 #include <string.h>
 
 /* One burn iteration takes 28 cycles and a normal-speed frame 70,224, so
@@ -18,9 +19,11 @@ uint8_t slow_running;
 static uint8_t seen,saved_ie;
 
 extern uint8_t slow_frames[3],slow_lag[3],slow_window,slow_window_count,slow_frame64,slow_run,slow_longest,slow_busy;
-extern uint8_t slow_tick_lag[3],slow_keys,slow_update_x,slow_index,slow_left,slow_count,slow_reps[2];
+extern uint8_t slow_tick_lag[3],slow_keys,slow_tap,slow_update_x,slow_index,slow_left,slow_count,slow_reps[2];
 extern uint16_t slow_last,slow_sched[60];
 void slow_vbl(void);
+void slow_joy(void);
+ISR_VECTOR(VECTOR_JOYPAD,slow_joy)
 uint8_t slow_update(void);
 
 static const char *const presets[]={"","Under budget","Over budget","Pulse","Ramp"};
@@ -110,7 +113,7 @@ static void start(void) {
  saved_ie=IE_REG;
  /* Counting starts at a VBlank, so the first wake is one frame later. */
  vsync();
- CRITICAL{slow_last=sys_time;add_VBL(slow_vbl);IE_REG=VBL_IFLAG;}
+ CRITICAL{slow_last=sys_time;add_VBL(slow_vbl);P1_REG=0x20;IF_REG=0;IE_REG=VBL_IFLAG|JOY_IFLAG;}
  slow_running=1;
 }
 /* Update until one returns a reason to stop. The loop's own cycles are part of
@@ -118,10 +121,6 @@ static void start(void) {
 static uint8_t updates(void) __naked {__asm
 1$:
  call _slow_update
- nop
- nop
- nop
- nop
  nop
  or a
  jr z,1$
@@ -146,8 +145,10 @@ static uint8_t clamp(uint8_t v,int8_t step,uint8_t low,uint8_t high) {
  if(step<0 && v>low)return v-1u;
  return v;
 }
+static const bb_keep_t keeps[]={KEEP(slow_load),KEEP(slow_pattern),KEEP(slow_fast),KEEP(slow_base),KEEP(slow_heavy),KEEP(slow_light),KEEP(slow_steps),{0,0}};
 void slowdown_run(void) BANKED {
  uint8_t key,old=0,n,page=0,row=0,shown=0;
+ bb_keep=keeps;
  {uint8_t preset=ui_presets("Slowdown presets",presets,notes,seen);if(preset==255)return;seen=1;
   if(preset){slow_fast=0;slow_heavy=slow_light=4;slow_steps=30;slow_base=10;slow_pattern=0;slow_load=15;
    if(preset==2)slow_load=25;
@@ -180,10 +181,12 @@ void slowdown_run(void) BANKED {
     else slow_steps=clamp(slow_steps,s,2,60);
    }
   }
-  if(n&J_A){
+  if(n&(J_A|J_START)){
    start();
    key=updates();
    stop();
+   /* An Up shorter than one update is up again by now, and the way out needs it. */
+   if(slow_tap&J_UP)bb_tap(J_UP);else if(key==3)bb_step=0;
    if(key==2){HIDE_SPRITES;if(bb_exit())return;settings(page,row);}
    else{results();shown=1;}
    old=joypad();page=0;continue;

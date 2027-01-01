@@ -84,8 +84,10 @@ static void change_audio(int8_t step) {
  }
  tone_gate=1;gate_started=bb_frame();tone_apply();
 }
+static const bb_keep_t keeps[]={KEEP(tone_voice),KEEP(tone_index),KEEP(tone_level),KEEP(tone_output),KEEP(tone_fine),KEEP(tone_register),KEEP(tone_shape),KEEP(tone_on),KEEP(tone_gap),{0,0}};
 void audio_run(void) BANKED {
  uint8_t keys,pressed,previous=0,repeat=0,directions,dirty,preset;
+ bb_keep=keeps;
  if(!audio_seen){
  tone_voice=tone_index=tone_output=tone_playing=tone_fine=tone_on=tone_gap=0;
  tone_shape[0]=tone_shape[1]=2;tone_shape[2]=tone_shape[3]=0;tone_gate=1;tone_level=15;}
@@ -108,7 +110,7 @@ void audio_run(void) BANKED {
   if(pressed&J_SELECT){audio_page^=1;audio_row=0;ui_screen("Audio",audio_page?"Set":"");preview_voice=255;memset(graph_previous,0xff,sizeof(graph_previous));}
   if(pressed&J_UP){audio_row=(audio_row+3)&3u;if(audio_page && tone_voice==3 && audio_row==1)audio_row=0;}if(pressed&J_DOWN){audio_row=(audio_row+1)&3u;if(audio_page && tone_voice==3 && audio_row==1)audio_row=2;}
   if(pressed&J_LEFT)change_audio(-1);if(pressed&J_RIGHT)change_audio(1);
-  if(pressed&J_A){tone_playing^=1;tone_gate=1;gate_started=bb_frame();tone_apply();}
+  if(pressed&(J_A|J_START)){tone_playing^=1;tone_gate=1;gate_started=bb_frame();tone_apply();}
   if(tone_playing && tone_on && (uint16_t)(bb_frame()-gate_started)>=(tone_gate?tone_on:tone_gap)){
    gate_started=bb_frame();if(tone_gate){tone_gate=0;if(!tone_gap)tone_playing=0;}else tone_gate=1;tone_apply();dirty=1;
   }

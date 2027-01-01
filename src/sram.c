@@ -61,7 +61,7 @@ static void result(uint8_t page){
  }else{
   ui_value(0,"Record",ram_generation,0);ui_value(1,"Banks",ram_banks,0);ui_field(2,"Pattern",patterns[ram_pattern],0);ui_value(3,"Seed",ram_seed,0);status="Saved config";
  }
- ui_status(status);
+ ui_version(UI_DETAIL);ui_status(status);bb_step=0;
 }
 static void progress(void) {
  uint32_t count;
@@ -74,14 +74,19 @@ static void progress(void) {
  ui_status(ram_stage==1?"Writing pattern":ram_stage==2?"Verifying data":"Waiting");
 }
 
+static const bb_keep_t keeps[]={KEEP(ram_mode),KEEP(ram_banks),KEEP(ram_pattern),KEEP(limit),KEEP(ram_delay),KEEP(ram_seed),{0,0}};
 void sram_run(void) BANKED {uint8_t key,old=0,n,sel=0,page=0,active=0,done=0,redraw=1;uint16_t since=0,last_draw=0;
+ bb_keep=keeps;
  {uint8_t preset=ui_presets("SRAM presets",presets,notes,seen);if(preset==255)return;seen=1;
  if(preset){ram_banks=BB_RAM_BANKS;ram_seed=1;ram_pattern=6;limit=ram_delay=0;ram_mode=preset==1?0:1;
 #ifndef BB_SRAM128
  if(preset==2)ram_banks=4;
 #endif
  if(preset==3){ram_mode=2;ram_pattern=4;limit=1;}if(preset==4){ram_pattern=7;ram_delay=30;limit=2;}}}
- for(;;){if(!active && !done && redraw){redraw=0;ui_page("SRAM",page?"2/2":"1/2",0x60u|page);if(!page){ui_field(0,"Mode",ram_mode==0?"Verify":ram_mode==1?"Write":"Cycle",sel==0);ui_value(1,"Banks",ram_banks,sel==1);ui_field(2,"Pattern",patterns[ram_pattern],sel==2);ui_field(3,"Passes",limit==0?"1":limit==1?"10":limit==2?"100":"Loop",sel==3);}else{ui_value(0,"Seed",ram_seed,sel==0);ui_value(1,"Delay s",ram_delay,sel==1);ui_field(2,"Tags","16/bank",0);ui_field(3,"Record","32 B",0);}ui_status(ram_mode?"Erases your save":"Read only");}
+ for(;;){if(!active && !done && redraw){redraw=0;ui_page("SRAM",page?"2/2":"1/2",0x60u|page);if(!page)ui_field(0,"Mode",ram_mode==0?"Verify":ram_mode==1?"Write":"Cycle",sel==0);
+  /* Straight after the mode, so that both change before the display reaches either. */
+  ui_status(ram_mode?"Erases your save":"Read only");
+  if(!page){ui_value(1,"Banks",ram_banks,sel==1);ui_field(2,"Pattern",patterns[ram_pattern],sel==2);ui_field(3,"Passes",limit==0?"1":limit==1?"10":limit==2?"100":"Loop",sel==3);}else{ui_value(0,"Seed",ram_seed,sel==0);ui_value(1,"Delay s",ram_delay,sel==1);ui_field(2,"Tags","16/bank",0);ui_field(3,"Record","32 B",0);}}
  vsync();key=joypad();n=key&~old;old=key;
  if(active){if(n&J_B){sram_end();completed=active=0;done=1;result(page);continue;}
   if(ram_stage){if(sram_step()){++passes;since=bb_frame();if(ram_errors || (limit<3 && passes>=limits[limit])){active=0;done=1;result(page);}}}
@@ -95,6 +100,6 @@ void sram_run(void) BANKED {uint8_t key,old=0,n,sel=0,page=0,active=0,done=0,red
  if(n)redraw=1;
  if(n&J_B)return;if(n&J_SELECT){page^=1;sel=0;}if(n&J_UP)sel=(sel+(page?1u:3u))%(page?2u:4u);if(n&J_DOWN)sel=(sel+1u)%(page?2u:4u);
  if(n&(J_LEFT|J_RIGHT)){uint8_t inc=(n&J_RIGHT)?1:255;if(!page){if(!sel)ram_mode=(ram_mode+((inc==1)?1:2))%3;else if(sel==1){if(inc==1 && ram_banks<BB_RAM_BANKS)ram_banks*=2;if(inc!=1 && ram_banks>1)ram_banks/=2;}else if(sel==2)ram_pattern=(ram_pattern+inc)&7;else limit=(limit+inc)&3;}else {if(!sel)ram_seed+=inc==1?1:-1;else if(sel==1){if(inc==1 && ram_delay<30)++ram_delay;if(inc!=1 && ram_delay)--ram_delay;}}}
- if(n&J_A){uint8_t ok=ram_mode?ui_confirm("Erase save RAM?","Your save is lost",""):1;old=0;if(ok){passes=0;page=wrote=0;ui_screen("SRAM run","");if(sram_begin(ram_mode!=0)){/* Drawn before the next joypad() uncovers the screen. */active=1;progress();last_draw=bb_frame();}else {done=1;result(0);}}}
+ if(n&(J_A|J_START)){uint8_t ok=ram_mode?ui_confirm("Erase save RAM?","Your save is lost",""):1;old=0;if(ok){passes=0;page=wrote=0;ui_screen("SRAM run","");if(sram_begin(ram_mode!=0)){/* Drawn before the next joypad() uncovers the screen. */active=1;progress();last_draw=bb_frame();}else {done=1;result(0);}}}
  }
 }
