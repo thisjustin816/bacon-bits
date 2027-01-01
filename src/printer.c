@@ -183,6 +183,7 @@ static void check_view(void) {
  ui_field(2,"Refused",!prn_gapped?"-":(prn_gap&0x10u)?"Yes":"No",0);
  ui_field(3,"Init",part_text(prn_part2),0);
  /* The verdict needs both readings; the hint stays until a check ran. */
+ if(!running)ui_beam(UI_DETAIL);
  ui_line(UI_DETAIL,running?"":prn_stage==4u?((prn_gap&0x10u)?"Init needed":"Init not needed"):prn_stage?"Did not finish":"A: run the check");
  if(!running && prn_stage)ui_version(UI_SPARE);
  readout();
@@ -213,7 +214,9 @@ void printer_run(void) BANKED {
    if(n&J_RIGHT){if(*v<high)++*v;}else if(*v>low)--*v;
   }
   }
-  if(n&(J_A|J_START)){ui_status("Sending");if(page)check();else{bb_cpu(prn_fast);job();bb_cpu(0);}ui_release();old=bb_step=0;}
+  /* The last result's version and verdict go first. The next frame then starts
+     the job, so what was cleared doesn't shift the bytes against VBlank. */
+  if(n&(J_A|J_START)){ui_line(UI_SPARE,"");ui_line(UI_DETAIL,"");vsync();if(page)check();else{ui_status("Sending");bb_cpu(prn_fast);job();bb_cpu(0);}ui_release();old=bb_step=0;}
   if(n){if(page)check_view();else view();}
  }
  bb_cpu(was_fast);

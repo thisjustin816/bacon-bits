@@ -74,7 +74,18 @@ def version_on_results(variant):
   c.press('a',after=60);c.press('down');c.press('a',after=900);assert 'Nothing written' in c.row(15) and ends(16),c.text();c.press('b',after=60)
   c.go('Printer');c.preset(1);c.press('a',after=200);assert ends(17),c.text();c.press('select',after=60);assert VERSION not in c.text(),c.text()
   c.press('a',after=400);assert ends(16) and 'Did not finish' in c.row(17),c.text();c.press('b',after=60)
-  if 'Big ROM' in c.order:c.go('Big ROM');c.press('a',after=60);c.press('a',after=900);assert ends(15),c.text();c.press('select',after=40);assert ends(17) and '2/2' in c.row(4),c.text();c.press('b',after=60)
+  if 'Big ROM' in c.order:c.go('Big ROM');c.press('a',after=60);c.press('a',after=900);assert ends(15),c.text();c.press('select',after=40);assert ends(17) and '2/2' in c.row(4),c.text()
+  if 'Big ROM' in c.order:
+   # Read again from each page: the last result's version is off the screen while it reads.
+   for page in '21':
+    if page=='1':assert ends(15),c.text()
+    c.p.button_press('a');reading=0
+    for frame in range(900):
+     if frame==8:c.p.button_release('a')
+     c.tick()
+     if 'B: stop' in c.row(15):reading+=1;assert VERSION not in c.text(),(page,frame,c.text())
+    assert reading>20 and ends(15),(page,reading,c.text())
+   c.press('b',after=60)
   c.go('Link');c.press('a',after=60);c.press('a',after=60);c.press('a',after=90);assert VERSION not in c.text(),c.text();c.press('b',after=60);assert f'Stop {VERSION}' in c.row(17),c.text();c.leave()
   if cgb:c.go('Infrared');c.preset(1);assert ends(17),c.text();c.press('b')
   if 'Clock' in c.order:c.go('Clock');c.preset(1);assert ends(17),c.text();c.press('b')

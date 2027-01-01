@@ -57,7 +57,7 @@ static void show(void) {
   counts();
   vsync();ui_field(3,"Result",state==PASS?"Pass":state==FAIL?"Fail":state==STOPPED?"Stopped":state==READING?"Reading":"Not run",0);
   ui_line(UI_DETAIL,SPACE);
-  ui_status(state==READING?"B: stop":"A: read");if(state>=STOPPED)ui_corner(bb_version);
+  ui_corner(state>=STOPPED?bb_version:"");ui_status(state==READING?"B: stop":"A: read");
   return;
  }
  if(first==BB_ROM_BANKS){

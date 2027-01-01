@@ -23,7 +23,7 @@ class PrinterCart(Cart):
   path=Path(self.folder.name)/'cart.gbc';shutil.copy(self.rom,path)
   extra=dict(printer=True,printer_output=str(self.paper)) if printer else {}
   self.p=PyBoy(str(path),window='null',sound_emulated=False,cgb=cgb,**extra);self.p.set_emulation_speed(0)
-  self.bytes=[];self.junk=[];self.faults={};self.calls=0;self.gap_fault=None
+  self.bytes=[];self.junk=[];self.faults={};self.calls=0;self.gap_fault=None;self.stale=0
   bank,local=local_symbols(rom)
   self.p.hook_register(bank,local['_xfer'],self.sent,None)
   self.p.hook_register(bank,local['_failed'],self.inject,None)
@@ -31,6 +31,8 @@ class PrinterCart(Cart):
   self.p.tick(240,True)
  def sent(self,_):
   self.bytes.append((self.p.frame_count*FRAME+self.p.memory[0xFF44]*LINE,self.p.register_file.A,self.p.memory[0xFF4D]>>7))
+  # The last result's version and verdict are gone before the first byte of the next run.
+  if VERSION in self.row(16)+self.row(17) or self.row(17).strip():self.stale+=1
  def inject(self,_):
   '''Replaces the reply that the n-th failed() call of the job reads: {n: (alive, status)}.
   A key of None applies to every call.'''
@@ -49,13 +51,14 @@ class PrinterCart(Cart):
   '''The alive and status bytes in the bottom border's corner, or None.'''
   m=re.search(r'([0-9A-F]{2} [0-9A-F]{2}) #$',self.row(15));return m and m.group(1)
  def print_job(self,faults={}):
-  self.bytes=[];self.faults=faults;self.calls=0;self.press('a')
+  self.bytes=[];self.stale=0;self.faults=faults;self.calls=0;self.press('a')
   # A frame can catch the status half rewritten, as Prining between Sending and Printing, so
   # only an outcome ends the wait.
   for _ in range(2400):
    if self.status().startswith(('Printed','Error','No printer','No reply','Still busy','Stopped')):break
    self.tick()
   self.tick(10)
+  assert self.bytes and not self.stale,('Bytes sent with the last result on the screen',self.stale,len(self.bytes),self.text())
  def check_job(self,faults={},gap=None):
   '''Runs the Init check on page 2; faults and gap replace replies as in print_job.'''
   self.gap_fault=gap;self.print_job(faults)
@@ -102,6 +105,21 @@ def check_strip(image,k):
 
 def max_gap(times):return max((b-a for a,b in zip(times,times[1:])),default=0)
 
+def second_runs(variant,cgb):
+ """Each page run twice, with a printer and without: the second run starts from a screen that
+ shows a result and its version, and print_job fails if either is there as a byte goes out."""
+ for printer in (True,False):
+  c=PrinterCart(ROMS[variant],cgb,printer)
+  try:
+   c.go('Printer');c.preset(1)
+   for page in range(4):
+    for run in (1,2):
+     c.print_job();assert VERSION in c.row(16 if page else 17),(variant,cgb,printer,page,run,c.text())
+    c.press('select')
+  finally:c.close()
+
+for variant in ROMS:
+ for cgb in (True,False):second_runs(variant,cgb)
 for variant in ['mbc5','mbc3']:
  for cgb in (True,False):
   where=(variant,'CGB' if cgb else 'DMG')
