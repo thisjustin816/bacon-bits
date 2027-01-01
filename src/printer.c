@@ -184,6 +184,7 @@ static void check_view(void) {
  ui_field(3,"Init",part_text(prn_part2),0);
  /* The verdict needs both readings; the hint stays until a check ran. */
  ui_line(UI_DETAIL,running?"":prn_stage==4u?((prn_gap&0x10u)?"Init needed":"Init not needed"):prn_stage?"Did not finish":"A: run the check");
+ if(!running && prn_stage)ui_version(UI_SPARE);
  readout();
 }
 static const bb_keep_t keeps[]={KEEP(prn_strips),KEEP(prn_pause),KEEP(prn_byte),KEEP(prn_fast),{0,0}};

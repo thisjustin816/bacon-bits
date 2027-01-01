@@ -62,26 +62,25 @@ with `make -j1`: the parallel build can race on a helper program.
 
 `worn_buttons` runs every card with each of the eight buttons dead and then
 stuck. Each test must open, run and give the menu back. On the Buttons page it
-requires the counts to match the presses made, and that testing diagonals,
-holds and taps never leaves the page.
-`erase_questions` fills every byte of every save bank, moves each question that
-erases, sets or restores the clock to Yes, and compares all of it afterward, as
-a CGB and as a DMG. It presses every pair of buttons in the same frame, and the
-four that leave a test in every order, close together and far apart, with one
-or two missing, and follows them with a one-frame press of A or Start. It sends
-presses of one to five frames alone and in rows, and holds a stuck or
-chattering button over each question. Only A or Start alone, down for six
-frames and let go, may answer, and it still must with any one button dead or
-stuck. The Report's question takes a tap and never writes.
-`way_out` leaves every card with the D-pad alone from each page and row, at
-rest and running, with taps of two frames (four in Link), and requires the
-settings to be as they were. It puts each other button into the sequence at
-each place, and a result between two presses; neither may leave.
-`what_screens_say` reads the text a person decides by: the warnings before a
-save is erased or changed, what SRAM and Burn In claim after each ending, the
-Clock's recovery prompt, the settings that must survive leaving Link and
-Rumble, the version on the menu, and what each release and an original Game Boy
-are offered. It also requires SRAM's mode and its warning to change in the same
+requires the counts to match the presses made, and that testing diagonals, holds
+and taps never leaves the page. `erase_questions` fills every byte of every save
+bank, moves each question that erases, sets or restores the clock to Yes, and
+compares all of it afterward, as a CGB and as a DMG. It presses every pair of
+buttons in the same frame, and the four that leave a test in every order, close
+together and far apart, with one or two missing, and follows them with a
+one-frame press of A or Start. It sends presses of one to five frames alone and
+in rows, and holds a stuck or chattering button over each question. Only A or
+Start alone, down for six frames and let go, may answer, and it still must with
+any one button dead or stuck. The Report's question takes a tap and never
+writes. `way_out` leaves every card with the D-pad alone from each page and row,
+at rest and running, with taps of two frames (four in Link), and requires the
+settings to be as they were. It puts each other button into the sequence at each
+place, and a result between two presses; neither may leave. `what_screens_say`
+reads the text a person decides by: the warnings before a save is erased or
+changed, what SRAM and Burn In claim after each ending, the Clock's recovery
+prompt, the settings that must survive leaving Link and Rumble, the version on
+the menu and on each result, and what each release and an original Game Boy are
+offered. It also requires SRAM's mode and its warning to change in the same
 frame. All four run on all five releases.
 
 `smoke`, `variants` and `graphical_ui` cover entry routes and safe initial

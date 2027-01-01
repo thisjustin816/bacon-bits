@@ -51,6 +51,7 @@ static void counts(void) {
 static void show(void) {
  char s[9],*end;
  ui_page("Big ROM",page?"2/2":"1/2",0xe0u|page);
+ if(page && state>=STOPPED)ui_version(UI_DETAIL);
  if(!page){
   vsync();ui_field(0,"Check",whole?"All data":"Numbers",state!=READING);
   counts();

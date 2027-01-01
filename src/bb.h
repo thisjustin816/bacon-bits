@@ -24,10 +24,12 @@ uint8_t bb_joypad(void) NONBANKED;
 #define UI_FOCUS_EXTRA 61
 /* Screen rows: the box's top border holds the title, fields start below a
    blank row, the bottom border holds the status, and one detail line sits
-   under the box with a blank row between. */
+   under the box. The row between is blank, or names the version on a result
+   with no room for it elsewhere. */
 #define UI_TOP 4
 #define UI_FIELD 6
 #define UI_BOTTOM 15
+#define UI_SPARE 16
 #define UI_DETAIL 17
 /* Bit 3 of the bank register drives the motor on a rumble cartridge, so only
    the 128 KiB release may use it to pick a save bank. */
@@ -92,11 +94,11 @@ void ui_corner(const char *text);
 /* Ends row y with the version, so that a photo of a result names it. */
 void ui_version(uint8_t y);
 extern const char bb_version[];
-/* How long A or Start must stay down to answer Yes: a write to the cartridge
-   takes a steady press, anything else a tap. */
-#define WRITES 6u
-#define HARMLESS 1u
-uint8_t ui_confirm(const char *message,const char *note,const char *more,uint8_t steady);
+/* How Yes is answered: a write to the cartridge takes a steady press of A or
+   Start and says so on the bottom line, anything else takes a tap. */
+#define WRITES "Hold A or Start"
+#define HARMLESS ""
+uint8_t ui_confirm(const char *message,const char *note,const char *more,const char *hold);
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen);
 uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED;
 #ifdef BB_LARGE

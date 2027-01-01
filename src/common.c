@@ -97,14 +97,16 @@ uint8_t ui_repeat(uint8_t key,uint8_t number) {
  return key;
 }
 /* Some answers erase a save, so Yes takes one button pressed and let go by
-   itself: everything up for six frames, then A or Start alone, down for at least
-   steady frames without a gap, then everything up for six frames more. A shorter
-   press is ignored. Two buttons down together, or any other button, put the
-   cursor back on No. */
+   itself: everything up for six frames, then A or Start alone, then everything
+   up for six frames more. The button stays down without a gap for six frames
+   where hold names it on the bottom line, and for one where hold is empty. A
+   shorter press is ignored. Two buttons down together, or any other button, put
+   the cursor back on No. */
 #define QUIET 6u
-uint8_t ui_confirm(const char *message,const char *note,const char *more,uint8_t steady) {
- uint8_t key,n,old=0,yes=0,quiet=0,alone=0,down=0;
- ui_screen("Confirm","");ui_text(2,UI_FIELD,message);ui_text(2,8,note);ui_text(2,10,more);ui_text(5,12,"No");ui_text(5,14,"Yes");ui_cell(3,12,UI_CURSOR);
+#define STEADY 6u
+uint8_t ui_confirm(const char *message,const char *note,const char *more,const char *hold) {
+ uint8_t steady=*hold?STEADY:1u,key,n,old=0,yes=0,quiet=0,alone=0,down=0;
+ ui_screen("Confirm","");ui_text(2,UI_FIELD,message);ui_text(2,8,note);ui_text(2,10,more);ui_text(1,UI_DETAIL,hold);ui_text(5,12,"No");ui_text(5,14,"Yes");ui_cell(3,12,UI_CURSOR);
  ui_release();bb_step=0;
  for(;;){vsync();key=joypad();n=key&~old;old=key;
   if((n&J_B) || bb_code){yes=0;break;}

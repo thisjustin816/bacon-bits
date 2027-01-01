@@ -6,22 +6,25 @@ first.
 
 A or Start opens a browser card. The bottom line of the menu shows the version
 and the page. A plus sign after it means a build made after that release. The
-results of SRAM, Burn In, Clock, Link, Printer, Infrared and Big ROM show it
-too. For any other test, photograph the menu along with the result. The fourth card
-shows which release is running: Rumble on MBC5, Clock on MBC3 or Audio on MBC5
-128K SRAM. The two large ROMs also have Big ROM on the last page. Settings use
-Up/Down to select a field, Left/Right to change it, and Select to change pages.
-Changing a setting rewrites it in place; a new screen appears once it is fully
-drawn. A starts an activity; B stops it or returns. Presets configure a test
-without starting it. Continue preserves custom settings, which last until the
-console is switched off. Outside Link, holding Left or Right on a number keeps
-changing it, slowly and then quickly.
+results of Platform, Report, Link, SRAM, Burn In, Clock, Infrared, Printer,
+Slowdown and Big ROM show it too. For a settings page or any other test,
+photograph the menu along with the result. The fourth card shows which release
+is running: Rumble on MBC5, Clock on MBC3 or Audio on MBC5 128K SRAM. The two
+large ROMs also have Big ROM on the last page. Settings use Up/Down to select a
+field, Left/Right to change it, and Select to change pages. Changing a setting
+rewrites it in place; a new screen appears once it is fully drawn. A starts an
+activity; B stops it or returns. Presets configure a test without starting it.
+Continue preserves custom settings, which last until the console is switched
+off. Outside Link, holding Left or Right on a number keeps changing it, slowly
+and then quickly.
 
 A question starts on No. Up or Down moves to Yes. To answer Yes, let every
 button go, press A or Start alone, and let it go. Where Yes changes the
 cartridge, hold that button for a tenth of a second; a shorter press does
-nothing. Two buttons at once, or Left, Right or Select, put the cursor back on
-No. A stuck button can't confirm anything.
+nothing, and the bottom line says Hold A or Start. Two buttons at once, or Left,
+Right or Select, put the cursor back on No. A button that is stuck down or
+chatters doesn't answer. A worn one that closes by itself for a tenth of a second
+while Yes is chosen looks the same as a person pressing it.
 
 Each test page is a box. Its title and page count sit in the top border, and
 what the test is doing, such as Stopped or Running, sits in the bottom border.

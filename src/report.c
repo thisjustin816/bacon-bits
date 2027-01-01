@@ -89,6 +89,7 @@ static void show(uint8_t page) {
  char s[20];uint8_t running=r.rom==READING || r.save==READING;
  r.page=page;
  fresh=ui_page(page==2u?"Not readable":"Cart report",page==0?"1/3":page==1?"2/3":"3/3",0xd0u|page);
+ if(fresh)ui_version(UI_SPARE);
  if(!page){
   row();
   if(r.rom==STOPPED)ui_field(0,ROM_LABEL,"Stopped",0);

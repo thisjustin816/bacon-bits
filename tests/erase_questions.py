@@ -39,6 +39,7 @@ def ask(c,name,preset,words,key='a'):
  c.go(name)
  if preset is not None:c.preset(preset)
  c.press(key,after=40);assert words in c.text(),(name,preset,c.text());assert c.row(12)[3]!=' ' and c.row(14)[3]==' ','The question does not start on No'
+ assert c.row(17).strip()=='Hold A or Start',(name,preset,'does not say to hold the button',c.text())
 def unchanged(c,before,*context):
  assert saved(c)==before and not (c.syms.get('_ram_stage') and c.get('ram_stage')),(*context,'the save changed')
  assert not c.syms.get('_rtc_dirty') or not c.get('rtc_dirty'),(*context,'the clock was set')
@@ -200,7 +201,7 @@ def report(variant):
   c=Cart(ROMS[variant],cgb);fill(c);before=saved(c)
   try:
    def at_yes():
-    c.press('a',after=40);assert 'Read save RAM?' in c.text(),c.text();c.press('down');c.tick(10);assert c.row(14)[3]!=' ',c.text()
+    c.press('a',after=40);assert 'Read save RAM?' in c.text() and not c.row(17).strip(),c.text();c.press('down');c.tick(10);assert c.row(14)[3]!=' ',c.text()
    def until(words):
     for _ in range(400):
      if words in c.text():return

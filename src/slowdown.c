@@ -138,7 +138,7 @@ static void results(void) {
  digits(11,10,slow_frames);digits(11,12,slow_lag);
  strcpy(v,"Share ");e=ui_decimal(v+6,share/10u);*e++='.';*e++='0'+(char)(share%10u);
  strcpy(e,"%  Max ");e[7]='0'+(char)slow_longest;e[8]=0;
- ui_line(UI_DETAIL,v);
+ ui_version(UI_SPARE);ui_line(UI_DETAIL,v);
 }
 static uint8_t clamp(uint8_t v,int8_t step,uint8_t low,uint8_t high) {
  if(step>0 && v<high)return v+1u;

@@ -20,7 +20,7 @@ static void hex(char *s,uint8_t n){static const char h[]="0123456789ABCDEF";s[0]
 static void values(uint8_t y,const uint8_t *data,uint8_t count){char s[3];uint8_t i;for(i=0;i<count;i++){hex(s,data[i]);ui_text(2+3*i,y,s);}}
 static void draw(uint8_t pick,uint8_t failed,uint8_t signature){char s[3],page[6],*end;
  page[0]=0;if(!signature && pd_cgb){end=ui_decimal(page,pick+1u);end[0]='/';end[1]='1';end[2]='3';end[3]=0;}
- ui_screen(signature?"Name evidence":"Probe",page);
+ ui_screen(signature?"Name evidence":"Probe",page);ui_version(pd_cgb?UI_SPARE:UI_DETAIL);
  if(!pd_cgb){ui_text(2,7,"CGB probes only");ui_text(2,10,"No CGB readings");ui_status("No CGB probes");return;}
  if(signature){ui_text(2,7,display_name());
   if(pd_name[0]=='B'){ui_text(2,9,"72/73 all FF");ui_text(2,11,"PCM both FF");values(12,pd_obs[0],4);values(13,pd_obs[4],2);}
@@ -65,7 +65,7 @@ static void summary(void) {
  move_sprite(0,84,72);
  ui_text(1,10,pd_hardware);
  ui_status(pd_cgb?display_name():"No CGB probes");
- if(pd_cgb && strlen(display_name())<10u)ui_corner(bb_version);
+ if(pd_cgb && strlen(display_name())<10u)ui_corner(bb_version);else ui_version(pd_cgb?UI_SPARE:UI_DETAIL);
  /* The count is of emulator signs, so 0 is the good answer. */
  if(pd_cgb){char s[20],*end=s;if(pd_likely){strcpy(s,"Emu likely");end+=10;if(failed)*end++=' ';}
   if(!pd_likely || failed){end=ui_decimal(end,failed);strcpy(end,pd_likely?" found":" emu tells found");}ui_line(UI_DETAIL,s);}
