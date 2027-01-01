@@ -87,13 +87,13 @@ static void finish(void){
  rtc_running=0;rtc_restore();rtc_read(1);bb_step=0;
 }
 static uint8_t offer_restore(void){
- pending=1;if(!ui_confirm("Restore RTC time?","A cut-off test","changed the clock"))return 0;
+ pending=1;if(!ui_confirm("Restore RTC time?","A cut-off test","changed the clock",WRITES))return 0;
  write_clock(rtc_saved);journal_clear();pending=0;return 1;
 }
 static uint8_t start(void){uint8_t seed[5];rtc_read(1);if(!rtc_valid)return 0;
  /* The next test would save the changed time over the one still waiting. */
  if(rtc_mode>=2 && pending){last_page=255;offer_restore();return 0;}
- if(rtc_mode>=2){last_page=255;if(!ui_confirm(rtc_mode==2?"Halt clock test?":"Change RTC time?","Overwrites 16","bytes of save RAM"))return 0;
+ if(rtc_mode>=2){last_page=255;if(!ui_confirm(rtc_mode==2?"Halt clock test?":"Change RTC time?","Overwrites 16","bytes of save RAM",WRITES))return 0;
   rtc_read(1);memcpy(rtc_saved,rtc_data,5);journal_save();rtc_dirty=1;started=bb_frame();
   memcpy(seed,rtc_data,5);
   if(rtc_mode==2)seed[4]|=64;

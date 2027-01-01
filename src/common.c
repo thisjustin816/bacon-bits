@@ -97,21 +97,26 @@ uint8_t ui_repeat(uint8_t key,uint8_t number) {
  return key;
 }
 /* Some answers erase a save, so Yes takes one button pressed and let go by
-   itself: everything up for six frames, then A or Start alone, then everything up
-   for six frames more. Another button in between, as in the four that leave a
-   test, puts the cursor back on No. */
+   itself: everything up for six frames, then A or Start alone, down for at least
+   steady frames without a gap, then everything up for six frames more. A shorter
+   press is ignored. Two buttons down together, or any other button, put the
+   cursor back on No. */
 #define QUIET 6u
-uint8_t ui_confirm(const char *message,const char *note,const char *more) {
- uint8_t key,n,old=0,yes=0,quiet=0,alone=0;
+uint8_t ui_confirm(const char *message,const char *note,const char *more,uint8_t steady) {
+ uint8_t key,n,old=0,yes=0,quiet=0,alone=0,down=0;
  ui_screen("Confirm","");ui_text(2,UI_FIELD,message);ui_text(2,8,note);ui_text(2,10,more);ui_text(5,12,"No");ui_text(5,14,"Yes");ui_cell(3,12,UI_CURSOR);
  ui_release();bb_step=0;
  for(;;){vsync();key=joypad();n=key&~old;old=key;
   if((n&J_B) || bb_code){yes=0;break;}
+  if(!yes && (n&(J_A|J_START)))break;
+  if((key&(key-1u)) || (n&(J_LEFT|J_RIGHT|J_SELECT)) || (alone && (key&~alone)))alone=yes=0;
+  else if(n&(J_UP|J_DOWN))yes^=1u;
+  else if((n&(J_A|J_START)) && !alone && quiet==QUIET){alone=key;down=0;}
   if(alone){
-   if(key&~alone)alone=yes=0;
-   else if(!key && quiet==QUIET-1u)break;
-  }else if(n&(J_UP|J_DOWN))yes^=1u;
-  else if(n&(J_A|J_START)){if(!yes)break;if(quiet==QUIET && (key==J_A || key==J_START))alone=key;}
+   if(key){if(down<steady)++down;}
+   else if(down<steady)down=0;
+   if(!key && quiet==QUIET-1u){if(down==steady)break;alone=0;}
+  }
   if(key)quiet=0;else if(quiet!=QUIET)++quiet;
   ui_cell(3,12,yes?0:UI_CURSOR);ui_cell(3,14,yes?UI_CURSOR:0);
  }

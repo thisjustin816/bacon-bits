@@ -65,11 +65,14 @@ stuck. Each test must open, run and give the menu back. On the Buttons page it
 requires the counts to match the presses made, and that testing diagonals,
 holds and taps never leaves the page.
 `erase_questions` fills every byte of every save bank, moves each question that
-erases or sets the clock to Yes, and compares all of it afterward. It presses
-the four buttons that leave a test in every order, close together and far
-apart, with one or two missing, and lets them go together or late, as a CGB and
-as a DMG. It holds a stuck or chattering button over each question. Only A or
-Start alone may answer.
+erases, sets or restores the clock to Yes, and compares all of it afterward, as
+a CGB and as a DMG. It presses every pair of buttons in the same frame, and the
+four that leave a test in every order, close together and far apart, with one
+or two missing, and follows them with a one-frame press of A or Start. It sends
+presses of one to five frames alone and in rows, and holds a stuck or
+chattering button over each question. Only A or Start alone, down for six
+frames and let go, may answer, and it still must with any one button dead or
+stuck. The Report's question takes a tap and never writes.
 `way_out` leaves every card with the D-pad alone from each page and row, at
 rest and running, with taps of two frames (four in Link), and requires the
 settings to be as they were. It puts each other button into the sequence at

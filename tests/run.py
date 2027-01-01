@@ -79,7 +79,7 @@ def run(item):
  if name in ('mbc3_2m_build_check','mbc5_8m_build_check'):env['BB_BUILD_DIR']='build/'+name[:7].replace('_','-')
  log=ROOT/'build'/('verify-'+name+'.log')
  with log.open('w') as out:
-  try:code=subprocess.run(command,cwd=ROOT,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=1800 if name in slow else 600).returncode
+  try:code=subprocess.run(command,cwd=ROOT,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=1800 if name in slow or name=='erase_questions' else 600).returncode
   except subprocess.TimeoutExpired:
    out.write('\nSuite exceeded its time limit\n');code=124
  record(name,code);print(name,'PASS' if code==0 else 'FAIL',flush=True);return name,code

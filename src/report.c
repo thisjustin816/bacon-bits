@@ -217,7 +217,7 @@ void report_run(void) BANKED {
   else {
    r.old=n;
    if(r.rom!=READ)read_rom();
-   else if(ui_confirm("Read save RAM?","Writes nothing",""))read_save();
+   else if(ui_confirm("Read save RAM?","Writes nothing","",HARMLESS))read_save();
    show(0);
   }
  }

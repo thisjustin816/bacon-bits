@@ -100,6 +100,6 @@ void sram_run(void) BANKED {uint8_t key,old=0,n,sel=0,page=0,active=0,done=0,red
  if(n)redraw=1;
  if(n&J_B)return;if(n&J_SELECT){page^=1;sel=0;}if(n&J_UP)sel=(sel+(page?1u:3u))%(page?2u:4u);if(n&J_DOWN)sel=(sel+1u)%(page?2u:4u);
  if(n&(J_LEFT|J_RIGHT)){uint8_t inc=(n&J_RIGHT)?1:255;if(!page){if(!sel)ram_mode=(ram_mode+((inc==1)?1:2))%3;else if(sel==1){if(inc==1 && ram_banks<BB_RAM_BANKS)ram_banks*=2;if(inc!=1 && ram_banks>1)ram_banks/=2;}else if(sel==2)ram_pattern=(ram_pattern+inc)&7;else limit=(limit+inc)&3;}else {if(!sel)ram_seed+=inc==1?1:-1;else if(sel==1){if(inc==1 && ram_delay<30)++ram_delay;if(inc!=1 && ram_delay)--ram_delay;}}}
- if(n&(J_A|J_START)){uint8_t ok=ram_mode?ui_confirm("Erase save RAM?","Your save is lost",""):1;old=0;if(ok){passes=0;page=wrote=0;ui_screen("SRAM run","");if(sram_begin(ram_mode!=0)){/* Drawn before the next joypad() uncovers the screen. */active=1;progress();last_draw=bb_frame();}else {done=1;result(0);}}}
+ if(n&(J_A|J_START)){uint8_t ok=ram_mode?ui_confirm("Erase save RAM?","Your save is lost","",WRITES):1;old=0;if(ok){passes=0;page=wrote=0;ui_screen("SRAM run","");if(sram_begin(ram_mode!=0)){/* Drawn before the next joypad() uncovers the screen. */active=1;progress();last_draw=bb_frame();}else {done=1;result(0);}}}
  }
 }

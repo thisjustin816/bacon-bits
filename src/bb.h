@@ -92,7 +92,11 @@ void ui_corner(const char *text);
 /* Ends row y with the version, so that a photo of a result names it. */
 void ui_version(uint8_t y);
 extern const char bb_version[];
-uint8_t ui_confirm(const char *message,const char *note,const char *more);
+/* How long A or Start must stay down to answer Yes: a write to the cartridge
+   takes a steady press, anything else a tap. */
+#define WRITES 6u
+#define HARMLESS 1u
+uint8_t ui_confirm(const char *message,const char *note,const char *more,uint8_t steady);
 uint8_t ui_presets(const char *title,const char *const *names,const char *const *notes,uint8_t seen);
 uint8_t bb_rom_same(uint16_t bank,uint8_t own) NONBANKED;
 #ifdef BB_LARGE

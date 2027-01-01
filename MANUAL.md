@@ -18,9 +18,10 @@ console is switched off. Outside Link, holding Left or Right on a number keeps
 changing it, slowly and then quickly.
 
 A question starts on No. Up or Down moves to Yes. To answer Yes, let every
-button go, then press A or Start alone and let it go. Pressing any other button
-before that, as in the four that leave a test, puts the cursor back on No. A
-stuck button can't confirm anything.
+button go, press A or Start alone, and let it go. Where Yes changes the
+cartridge, hold that button for a tenth of a second; a shorter press does
+nothing. Two buttons at once, or Left, Right or Select, put the cursor back on
+No. A stuck button can't confirm anything.
 
 Each test page is a box. Its title and page count sit in the top border, and
 what the test is doing, such as Stopped or Running, sits in the bottom border.
